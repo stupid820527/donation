@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="12.3">
+<meta name="app-version" content="12.4">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -210,7 +210,9 @@ body.locked .app,body.locked .tabs{display:none}
   #print-area .sheet[data-fit] .trow{padding:4px 0}
   #print-area .trow{break-inside:avoid;page-break-inside:avoid}
   .trow,.sr{break-inside:avoid}
-  @page{margin:16mm}
+  @page{size:A4;margin:12mm}
+  html,body{height:auto !important;min-height:0 !important}
+  #print-area .sheet[data-fit]{break-after:avoid;page-break-after:avoid}
 }
 @media (min-width:720px){
   .app{max-width:720px;padding-bottom:120px}
@@ -1912,11 +1914,11 @@ document.addEventListener('click', function(e){
       pa.innerHTML = html;
       /* 量實際高度，超過一頁 A4 就等比例縮小 */
       pa.className = 'measure';
-      pa.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:178mm;background:#fff';
-      var mm = pa.offsetWidth / 178;
+      pa.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:186mm;background:#fff';
+      var mm = pa.offsetWidth / 186;
       [].forEach.call(pa.querySelectorAll('.sheet[data-fit]'), function(sh){
         sh.style.maxHeight = 'none'; sh.style.overflow = 'visible';
-        var h = sh.scrollHeight, limit = 255 * mm;
+        var h = sh.scrollHeight + 8, limit = 232 * mm;
         sh.style.maxHeight = ''; sh.style.overflow = '';
         sh.style.setProperty('--fit', h > limit ? (Math.floor(limit / h * 100) / 100) : 1);
       });
