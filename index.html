@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="12.8">
+<meta name="app-version" content="12.9">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -589,6 +589,22 @@ function feePaid(t){ return t.fees.reduce(function(a,x){return a + (x.paid ? num
 function feeUnpaid(t){ return feeDue(t) - feePaid(t); }
 function sponsorTotal(t){ return t.sponsors.reduce(function(a,x){return a+num(x.amount);},0); }
 function income(t){ return feePaid(t) + sponsorTotal(t); }
+/* 金額可以打乘法：7x1200、7*1200、7×1200 */
+function calcExpr(v){
+  var str = String(v==null?'':v).replace(/[,，\s]/g,'');
+  if(!/[xX×*＊]/.test(str)) return null;
+  var parts = str.split(/[xX×*＊]/);
+  if(parts.length < 2) return null;
+  var r = 1;
+  for(var k = 0; k < parts.length; k++){
+    var n = parseFloat(parts[k].replace(/[^0-9.]/g,''));
+    if(isNaN(n)) return null;
+    r *= n;
+  }
+  return Math.round(r);
+}
+function calcText(v){ return String(v||'').replace(/[,，\s]/g,'').replace(/[xX*＊]/g,'×'); }
+
 function costTotal(t){ return t.costs.reduce(function(a,x){return a+num(x.amount);},0); }
 function today(){
   var d = new Date();
@@ -717,7 +733,8 @@ function viewTrip(t){
           + '<div class="grow"><div class="tag">項目</div>'
           + '<input class="input bare" style="font-size:18px;font-weight:500" placeholder="項目名稱" data-list="costs" data-i="'+i+'" data-k="name" value="'+esc(c.name)+'"></div>'
           + '<div class="amt"><div class="tag">金額</div><div class="amt-in"><span>NT$</span>'
-          + '<input class="input bare" placeholder="0" inputmode="numeric" data-list="costs" data-i="'+i+'" data-k="amount" value="'+esc(c.amount)+'"></div></div>'
+          + '<input class="input bare" placeholder="0 或 7x1200" inputmode="text" autocomplete="off" data-list="costs" data-i="'+i+'" data-k="amount" value="'+esc(c.calc || c.amount)+'"></div>'
+          + '<div class="mt" data-calc="'+i+'" style="text-align:right;color:var(--accent-700)">'+(c.calc ? '= NT$'+fmt(c.amount) : '')+'</div></div>'
           + moveBtns('costs', i, t.costs.length)
           + '<button class="x" data-del="costs" data-i="'+i+'" aria-label="刪除">'+X+'</button></div>';
       }).join('')
@@ -1080,7 +1097,7 @@ function downloadExcel(){
   var selfs = t.fees.filter(function(x){ return x.self; });
   var costs = t.costs, spons = t.sponsors;
 
-  var right = costs.map(function(c){ return {kind:'item', name:c.name, amt:c.amount}; });
+  var right = costs.map(function(c){ return {kind:'item', name:(c.name||'') + (c.calc ? '  ' + calcText(c.calc) : ''), amt:c.amount}; });
   right.push({kind:'gap'});
   right.push({kind:'head', name:'贊助'});
   spons.forEach(function(s){ right.push({kind:'item', name:s.name, amt:s.amount}); });
@@ -1498,7 +1515,7 @@ function viewSheet(t){
     + '<div class="thead"><div class="c-no">＃</div><div style="flex:1">費用項目</div><div class="c-r" style="width:88px">金額</div></div>'
     + t.costs.map(function(c,i){
         return '<div class="trow"><div class="c-no">'+(i+1)+'</div>'
-          + '<div style="flex:1">'+esc(c.name||'—')+'</div>'
+          + '<div style="flex:1">'+esc(c.name||'—')+(c.calc?' <span class="muted">'+esc(calcText(c.calc))+'</span>':'')+'</div>'
           + '<div class="c-r" style="width:88px">'+fmt(c.amount)+'</div></div>';
       }).join('')
     + '<div class="trow" style="border-bottom:none"><div class="c-no"></div>'
@@ -1670,6 +1687,15 @@ document.addEventListener('input', function(e){
     trip()[el.dataset.f] = el.value;
     save();
     if(el.dataset.f === 'feeDefault') return;
+    return;
+  }
+  if(el.dataset.list === 'costs' && el.dataset.k === 'amount'){
+    var co = trip().costs[+el.dataset.i], r = calcExpr(el.value);
+    if(r !== null){ co.calc = el.value; co.amount = String(r); }
+    else { delete co.calc; co.amount = el.value; }
+    var ce = document.querySelector('[data-calc="'+el.dataset.i+'"]');
+    if(ce) ce.textContent = r !== null ? '= NT$' + fmt(r) : '';
+    save(); refreshSummary();
     return;
   }
   if(el.dataset.list){
@@ -1971,7 +1997,7 @@ document.addEventListener('click', function(e){
     var id = 't' + Date.now();
     var prev = trip();
     S.trips.unshift({id:id, place:'', date:today(),
-      costs:(prev && prev.costs.length ? prev.costs : DEFAULT_COSTS).map(function(c){return {name:c.name,amount:c.amount};}),
+      costs:(prev && prev.costs.length ? prev.costs : DEFAULT_COSTS).map(function(c){ var o = {name:c.name,amount:c.amount}; if(c.calc) o.calc = c.calc; return o; }),
       fees:[], feeDefault:(prev && prev.feeDefault) || 1700, sponsors:[], going:[]});
     S.currentId = id; S.tab = 'trip'; S.screen = null; save(); return render();
   }
