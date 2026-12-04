@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="12.2">
+<meta name="app-version" content="12.3">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -189,6 +189,12 @@ input[style*="font-weight:500"],span[style*="font-weight:500"],div[style*="font-
 @media (min-width:720px){.modal{align-items:center}.modal-in{border-radius:4px;max-height:80vh}}
 .hidden{display:none !important}
 #print-area{display:none}
+#print-area.measure [data-noprint]{display:none !important}
+#print-area .sheet{border:none;background:#fff;padding:0}
+#print-area .sheet[data-fit]{gap:0}
+#print-area .sheet[data-fit] .hd{margin-bottom:12px}
+#print-area .sheet[data-fit] .foot{margin-top:12px}
+#print-area .sheet[data-fit] .trow{padding:4px 0}
 #lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:22px}
 .lock-in{width:100%;max-width:360px;display:flex;flex-direction:column;gap:14px}
 body.locked .app,body.locked .tabs{display:none}
@@ -200,7 +206,7 @@ body.locked .app,body.locked .tabs{display:none}
   #print-area .sheet + .sheet{page-break-before:always;break-before:page;padding-top:0}
   #print-area .sheet{max-height:250mm;overflow:hidden}
   [data-noprint]{display:none !important}
-  #print-area .sheet[data-fit]{transform:scale(var(--fit,1));transform-origin:top left;width:calc(100% / var(--fit,1));gap:10px}
+  #print-area .sheet[data-fit]{zoom:var(--fit,1);max-height:none;overflow:visible;gap:0}
   #print-area .sheet[data-fit] .trow{padding:4px 0}
   #print-area .trow{break-inside:avoid;page-break-inside:avoid}
   .trow,.sr{break-inside:avoid}
@@ -589,6 +595,10 @@ function rosterOf(name){
   var n = String(name||'').trim(), out = null;
   S.roster.forEach(function(r){ if(String(r.name).trim() === n) out = r; });
   return out;
+}
+function insPeople(t){
+  var ex = t.noIns || [];
+  return goingPeople(t).filter(function(p){ return ex.indexOf(p.name) < 0; });
 }
 function goingPeople(t){
   var seen = {}, out = [];
@@ -1074,7 +1084,7 @@ function downloadExcel(){
 
   var sheet1 = {name:(t.place||'出遊').slice(0,24), cols:[58,196,71,112,282,202], rows:rows};
 
-  var g = goingPeople(t);
+  var g = insPeople(t);
   var iRows = [{h:34, cells:[
     {c:1, v:'姓名', s:XS.phead}, {v:'出生年月日', s:XS.phead}, {v:'身分證字號', s:XS.phead}]}];
   g.forEach(function(p){
@@ -1434,18 +1444,32 @@ function viewSheet(t){
 }
 
 function viewInsure(t){
-  var going = goingPeople(t);
-  var body = '<div class="sheet">'
+  var going = insPeople(t);
+  var ex = (t.noIns || []).filter(function(n){
+    return goingPeople(t).some(function(p){ return p.name === n; });
+  });
+  var body = '<div class="sheet" data-fit data-title="'+esc(insFileName(t))+'">'
     + '<div class="hd"><h3>旅遊平安險 投保名單</h3>'
     + '<div class="sub">'+esc(t.place)+' · '+esc(t.date)+' · 共 '+going.length+' 位</div><div class="dash"></div></div>'
-    + '<div class="thead"><div class="c-no">＃</div><div class="c-nm">姓名</div><div class="c-gr">出生年月日</div><div class="c-id">身分證字號</div></div>'
+    + '<div class="thead"><div class="c-no">＃</div><div class="c-nm">姓名</div><div class="c-gr">出生年月日</div><div class="c-id">身分證字號</div><div style="width:26px;flex:none" data-noprint></div></div>'
     + (going.length ? going.map(function(g,i){
         return '<div class="trow"><div class="c-no">'+(i+1)+'</div><div class="c-nm">'+esc(g.name)+'</div>'
-          + '<div class="c-gr">'+esc(g.birth||'—')+'</div><div class="c-id">'+esc(g.id||'—')+'</div></div>';
+          + '<div class="c-gr">'+esc(g.birth||'—')+'</div><div class="c-id">'+esc(g.id||'—')+'</div>'
+          + '<button class="x" data-noprint data-noins="'+esc(g.name)+'" aria-label="不投保" style="width:26px;min-height:32px;flex:none">'+X+'</button></div>';
       }).join('') : '<div class="muted" style="padding:12px 0">還沒有勾選誰要去。</div>')
     + '<div class="foot">本名單僅供投保使用 · 製表 '+today()+'</div></div>';
-  return '<div class="stack">' + backBtn() + body
+  var exHtml = ex.length ? '<div><div class="sec"><div class="sec-t">不投保</div><div class="rule"></div><div class="sec-n">'+ex.length+' 位</div></div>'
+    + '<div class="col">' + ex.map(function(n){
+        return '<div class="box"><div class="grow" style="font-size:18px;font-weight:700">'+esc(n)+'</div>'
+          + '<button class="btn btn-ghost" style="width:auto;min-height:44px;font-size:14px;border:1px solid var(--divider)" data-yesins="'+esc(n)+'">加回投保</button></div>';
+      }).join('') + '</div></div>' : '';
+  return '<div class="stack">' + backBtn()
+    + '<div class="muted">有人不想保，按名字右邊的 × 移到下方「不投保」，不會影響收費名單。</div>'
+    + body + exHtml
     + '<button class="btn btn-primary" data-act="print">下載 PDF 給保險人員</button></div>';
+}
+function insFileName(t){
+  return fileName(String(t.date||'').replace(/[.\/]/g,'') + (t.place||'出遊') + '保險名單');
 }
 
 function viewPuduSheet(){
@@ -1626,7 +1650,7 @@ function refreshPudu(){
 }
 
 document.addEventListener('click', function(e){
-  var el = e.target.closest('[data-tab],[data-act],[data-add],[data-del],[data-self],[data-go],[data-trip],[data-paid],[data-pudupaid],[data-ungo],[data-deltrip],[data-pudugo],[data-delpudu],[data-move],[data-addtemple],[data-deltemple],[data-delday]');
+  var el = e.target.closest('[data-tab],[data-act],[data-add],[data-del],[data-self],[data-noins],[data-yesins],[data-go],[data-trip],[data-paid],[data-pudupaid],[data-ungo],[data-deltrip],[data-pudugo],[data-delpudu],[data-move],[data-addtemple],[data-deltemple],[data-delday]');
   if(!el) return;
 
   if(el.dataset.tab){ S.tab = el.dataset.tab; S.screen = null; return render(); }
@@ -1735,6 +1759,17 @@ document.addEventListener('click', function(e){
     if(w) w.className = 'fee' + (pr.paid ? ' paid' : '');
     refreshPudu();
     return;
+  }
+
+  if(el.dataset.noins !== undefined){
+    var ti = trip(); if(!ti.noIns) ti.noIns = [];
+    if(ti.noIns.indexOf(el.dataset.noins) < 0) ti.noIns.push(el.dataset.noins);
+    save(); return render();
+  }
+  if(el.dataset.yesins !== undefined){
+    var ty = trip(), iy = (ty.noIns || []).indexOf(el.dataset.yesins);
+    if(iy > -1) ty.noIns.splice(iy, 1);
+    save(); return render();
   }
 
   if(el.dataset.self !== undefined){
@@ -1873,8 +1908,25 @@ document.addEventListener('click', function(e){
     if(sheets.length){
       var html = '';
       [].forEach.call(sheets, function(s){ html += s.outerHTML; });
-      document.getElementById('print-area').innerHTML = html;
+      var pa = document.getElementById('print-area');
+      pa.innerHTML = html;
+      /* 量實際高度，超過一頁 A4 就等比例縮小 */
+      pa.className = 'measure';
+      pa.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:178mm;background:#fff';
+      var mm = pa.offsetWidth / 178;
+      [].forEach.call(pa.querySelectorAll('.sheet[data-fit]'), function(sh){
+        sh.style.maxHeight = 'none'; sh.style.overflow = 'visible';
+        var h = sh.scrollHeight, limit = 255 * mm;
+        sh.style.maxHeight = ''; sh.style.overflow = '';
+        sh.style.setProperty('--fit', h > limit ? (Math.floor(limit / h * 100) / 100) : 1);
+      });
+      pa.style.cssText = ''; pa.className = '';
+      var oldTitle = document.title, first = pa.querySelector('.sheet[data-title]');
+      if(first) document.title = first.getAttribute('data-title');
+      var restore = function(){ document.title = oldTitle; window.removeEventListener('afterprint', restore); };
+      window.addEventListener('afterprint', restore);
       window.print();
+      setTimeout(restore, 60000);
     }
     return;
   }
