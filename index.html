@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="12.7">
+<meta name="app-version" content="12.8">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -618,9 +618,27 @@ function goingPeople(t){
 /* ── render ───────────────────────────────────────────── */
 
 var _lastKey = null;
+/* 同房間的人排在一起：照名單順序，第一次出現某房間時，把同房的人全部接在後面 */
+function groupRooms(t){
+  if(!t || !t.fees) return;
+  var out = [], done = {};
+  t.fees.forEach(function(f){
+    if(out.indexOf(f) > -1) return;
+    var r = +f.room;
+    if(!r){ out.push(f); return; }
+    var k = (f.self ? 's' : 'b') + r;
+    if(done[k]) return;
+    done[k] = 1;
+    t.fees.forEach(function(g){ if(+g.room === r && !!g.self === !!f.self) out.push(g); });
+  });
+  t.fees.length = 0;
+  out.forEach(function(f){ t.fees.push(f); });
+}
+
 function render(){
   var v = document.getElementById('view');
   var t = trip();
+  groupRooms(t);
   var key = S.tab + '|' + (S.screen||'') + '|' + S.currentId;
   var keep = (key === _lastKey);
   var y = window.pageYOffset;
@@ -1057,6 +1075,7 @@ function rocTitle(t){
 
 function downloadExcel(){
   var t = trip();
+  groupRooms(t);
   var fees = t.fees.filter(function(x){ return !x.self; });
   var selfs = t.fees.filter(function(x){ return x.self; });
   var costs = t.costs, spons = t.sponsors;
