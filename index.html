@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="12.5">
+<meta name="app-version" content="12.6">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,6 +45,7 @@ h2,h3,.sec-t,.big,.sheet .hd h3,.modal-hd h3{font-weight:700 !important}
 input[style*="font-weight:500"],span[style*="font-weight:500"],div[style*="font-weight:500"]{font-weight:700 !important}
 ::placeholder{font-weight:500}
 .drive-t{flex:none;min-height:40px;padding:0 10px;border:1px solid var(--divider);border-radius:4px;background:transparent;cursor:pointer;font-size:14px;color:var(--n700)}
+.room-s{width:100%;min-height:40px;border:1px solid var(--divider);border-radius:4px;padding:0 8px;font:inherit;font-size:16px;font-weight:700;color:#222;background:transparent}
 .drive-t.on{background:var(--accent-700);border-color:var(--accent-700);color:#fff}
 .drive-h{display:flex;align-items:center;gap:10px;margin:18px 0 8px;font-size:15px;color:var(--accent-700);font-weight:700}
 .drive-h:after{content:'';flex:1;height:1px;background:var(--divider)}
@@ -724,7 +725,7 @@ function viewTrip(t){
         var out = bus.map(function(i,k){ return feeRow(t, i, k+1); }).join('');
         if(self.length) out += '<div class="drive-h">自行開車 · '+self.length+' 位</div>'
           + self.map(function(i,k){ return feeRow(t, i, k+1); }).join('');
-        return out;
+        return out + roomSummary(t);
       })() : '<div class="muted">還沒有人。按「從名冊挑選」勾選這次要去的人，費用會自動帶入。</div>')
     + '</div>'
     + '<div class="btn-row" style="margin-top:10px">'
@@ -757,6 +758,29 @@ function viewTrip(t){
   return h + '</div>';
 }
 
+/* 住宿分房：一個顏色一個房間 */
+var ROOMS = ['BDD7EE','F8CBAD','FFE699','A9D08E','F4B183','D9D9D9','9BC2E6','FF9999','CDB4DB','B4E0D0','F7C6DC','E2D0B0'];
+function roomColor(n){ n = +n; return n ? '#' + ROOMS[(n-1) % ROOMS.length] : ''; }
+function roomSelect(x, i){
+  var h = '<select class="room-s" data-room="'+i+'" style="'+(x.room?'background:'+roomColor(x.room)+';border-color:transparent':'')+'">'
+    + '<option value="">不住宿</option>';
+  for(var n = 1; n <= ROOMS.length; n++) h += '<option value="'+n+'"'+(+x.room===n?' selected':'')+'>房 '+n+'</option>';
+  return h + '</select>';
+}
+function roomSummary(t){
+  var m = {};
+  t.fees.forEach(function(x){ if(x.room && x.name) (m[x.room] = m[x.room] || []).push(x.name); });
+  var keys = Object.keys(m).sort(function(a,b){ return a-b; });
+  if(!keys.length) return '';
+  return '<div class="drive-h">住宿分房 · '+keys.length+' 間</div><div class="col" style="gap:6px">'
+    + keys.map(function(k){
+        return '<div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:4px;background:'+roomColor(k)+'">'
+          + '<b style="flex:none;font-size:15px;color:#333">房 '+k+'</b>'
+          + '<span style="font-size:16px;color:#222;font-weight:700">'+m[k].map(esc).join('、')+'</span>'
+          + '<span style="margin-left:auto;flex:none;font-size:14px;color:#333">'+m[k].length+' 人</span></div>';
+      }).join('') + '</div>';
+}
+
 function feeRow(t, i, no){
   var x = t.fees[i];
   var r = rosterOf(x.name);
@@ -765,7 +789,7 @@ function feeRow(t, i, no){
           + '<div class="fee-a">'
           + '<div class="no">'+no+'</div>'
           + '<div class="grow"><div class="tag">姓名</div>'
-          + '<input class="input bare" style="font-size:18px;font-weight:500" placeholder="姓名" data-list="fees" data-i="'+i+'" data-k="name" value="'+esc(x.name)+'"></div>'
+          + '<input class="input bare" style="font-size:18px;font-weight:500;'+(x.room?'background:'+roomColor(x.room)+';border-radius:4px;padding:0 6px':'')+'" placeholder="姓名" data-list="fees" data-i="'+i+'" data-k="name" value="'+esc(x.name)+'"></div>'
           + '<button class="paid-t" data-paid="'+i+'" aria-label="切換已繳">'+(x.paid?'已繳':'未繳')+'</button>'
           + moveBtns('fees', i, t.fees.length)
           + '<button class="x" data-del="fees" data-i="'+i+'" aria-label="刪除">'+X+'</button>'
@@ -777,6 +801,7 @@ function feeRow(t, i, no){
           + '<input class="input bare" placeholder="0" inputmode="numeric" data-list="fees" data-i="'+i+'" data-k="due" value="'+esc(x.due)+'"></div></div>'
           + '<button class="drive-t'+(x.self?' on':'')+'" data-self="'+i+'">'+(x.self?'✓ 自行開車':'自行開車')+'</button>'
           + '</div>'
+          + '<div class="fee-b"><div class="fee-f wide"><div class="tag">住宿房間</div>'+roomSelect(x, i)+'</div></div>'
           + '<div class="mt" style="padding-left:32px'+(lack?';color:var(--danger)':'')+'">'
           + esc((r && r.birth) || '缺生日') + ' · ' + esc((r && r.id) || '缺身分證') + '</div>'
           + '</div>';
@@ -846,6 +871,7 @@ function fileName(s){ return String(s||'').replace(/[\\\/?*:"<>|]/g,'-'); }
 /* 樣式表：索引對應 XS.* */
 var XS = {def:0, title:1, head:2, name:3, idx:4, cell:5, item:6,
   ptitle:7, phead:8, pcell:9, psmall:10, pcellS:11};
+function nameStyle(fe){ var n = +(fe && fe.room); return n ? 12 + ((n-1) % ROOMS.length) : XS.name; }
 
 function stylesXml(){
   function font(sz, bold, face){
@@ -873,12 +899,15 @@ function stylesXml(){
     xf(8,0,1,'center'),         // psmall
     xf(9,0,1,'center')          // pcellS
   ];
+  ROOMS.forEach(function(c, k){ xfs.push(xf(3, 3+k, 1, 'center')); });   // 房間顏色的姓名格
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
     + '<fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts>'
-    + '<fills count="3"><fill><patternFill patternType="none"/></fill>'
+    + '<fills count="'+(3+ROOMS.length)+'"><fill><patternFill patternType="none"/></fill>'
     + '<fill><patternFill patternType="gray125"/></fill>'
-    + '<fill><patternFill patternType="solid"><fgColor rgb="FFEEECE1"/><bgColor indexed="64"/></patternFill></fill></fills>'
+    + '<fill><patternFill patternType="solid"><fgColor rgb="FFEEECE1"/><bgColor indexed="64"/></patternFill></fill>'
+    + ROOMS.map(function(c){ return '<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill></fill>'; }).join('')
+    + '</fills>'
     + '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+bd+'</borders>'
     + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
     + '<cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs>'
@@ -1043,7 +1072,7 @@ function downloadExcel(){
     }
     if(fe){
       cells.push({c:1, v:i+1, n:true, s:XS.idx});
-      cells.push({v:fe.name||'', s:XS.name});
+      cells.push({v:fe.name||'', s:nameStyle(fe)});
       cells.push({v:fe.table||'', s:XS.cell});
       cells.push(String(fe.due||'').trim() ? {v:num(fe.due), n:true, s:XS.cell} : {v:'', s:XS.cell});
     }
@@ -1064,7 +1093,7 @@ function downloadExcel(){
     selfs.forEach(function(fe, k){
       rows.push({h:39, cells:[
         {c:1, v:k+1, n:true, s:XS.idx},
-        {v:fe.name||'', s:XS.name},
+        {v:fe.name||'', s:nameStyle(fe)},
         {v:fe.table||'', s:XS.cell},
         String(fe.due||'').trim() ? {v:num(fe.due), n:true, s:XS.cell} : {v:'', s:XS.cell}]});
     });
@@ -1416,7 +1445,7 @@ function viewSheet(t){
         if(x === '__SELF__') return cut < arr.length-1 ? '<div class="trow" style="font-weight:700;color:var(--accent-700)"><div>自行開車</div></div>' : '';
         if(i > cut) i = i - cut - 1;
         return '<div class="trow"><div class="c-no">'+(i+1)+'</div>'
-          + '<div class="c-nm">'+esc(x.name||'—')+'</div>'
+          + '<div class="c-nm" style="'+(x.room?'background:'+roomColor(x.room)+';-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:0 4px;border-radius:3px':'')+'">'+esc(x.name||'—')+'</div>'
           + '<div class="c-gr">'+esc(x.table||'—')+'</div>'
           + '<div class="c-r">'+fmt(x.due)+'</div>'
           + '<div class="c-r" style="width:44px'+(x.paid?'':';color:var(--danger)')+'">'+(x.paid?'✓':'未')+'</div></div>';
@@ -1968,6 +1997,10 @@ document.addEventListener('keydown', function(e){
 
 document.addEventListener('change', function(e){
   var el = e.target;
+  if(el.dataset && el.dataset.room !== undefined){
+    trip().fees[+el.dataset.room].room = el.value ? +el.value : '';
+    save(); return render();
+  }
   if(el.dataset && el.dataset.s){ S[el.dataset.s] = el.value; save(); return render(); }
   if(el.id === 'pudupick'){ S.puduId = el.value; save(); return render(); }
   if(el.dataset && el.dataset.list && el.dataset.k === 'name'
