@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="12.6">
+<meta name="app-version" content="12.7">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -759,13 +759,22 @@ function viewTrip(t){
 }
 
 /* 住宿分房：一個顏色一個房間 */
-var ROOMS = ['BDD7EE','F8CBAD','FFE699','A9D08E','F4B183','D9D9D9','9BC2E6','FF9999','CDB4DB','B4E0D0','F7C6DC','E2D0B0'];
+var ROOMS = ['BDD7EE','F8CBAD','FFE699','A9D08E','F4B183','D9D9D9','9BC2E6','FF9999','CDB4DB','B4E0D0','F7C6DC','E2D0B0',
+  'C6E0B4','FCE4D6','DDEBF7','FFF2CC','E4DFEC','F2DCDB','DAEEF3','EBF1DE','FDE9D9','D0CECE','B7DEE8','FFD966',
+  'C9C9FF','FFCCE5','CCFFCC','FFE5CC','CCE5FF','E5CCFF'];
 function roomColor(n){ n = +n; return n ? '#' + ROOMS[(n-1) % ROOMS.length] : ''; }
+function roomMax(t){
+  var m = 0; t.fees.forEach(function(f){ if(+f.room > m) m = +f.room; }); return m;
+}
 function roomSelect(x, i){
+  var t = trip(), max = roomMax(t);
   var h = '<select class="room-s" data-room="'+i+'" style="'+(x.room?'background:'+roomColor(x.room)+';border-color:transparent':'')+'">'
     + '<option value="">不住宿</option>';
-  for(var n = 1; n <= ROOMS.length; n++) h += '<option value="'+n+'"'+(+x.room===n?' selected':'')+'>房 '+n+'</option>';
-  return h + '</select>';
+  for(var n = 1; n <= max; n++){
+    var who = t.fees.filter(function(f){ return +f.room === n && f !== x; }).map(function(f){ return f.name; }).filter(Boolean);
+    h += '<option value="'+n+'"'+(+x.room===n?' selected':'')+'>房 '+n+(who.length?'（'+esc(who.join('、'))+'）':'')+'</option>';
+  }
+  return h + '<option value="'+(max+1)+'">＋ 新房間（房 '+(max+1)+'）</option></select>';
 }
 function roomSummary(t){
   var m = {};
@@ -1998,7 +2007,16 @@ document.addEventListener('keydown', function(e){
 document.addEventListener('change', function(e){
   var el = e.target;
   if(el.dataset && el.dataset.room !== undefined){
-    trip().fees[+el.dataset.room].room = el.value ? +el.value : '';
+    /* 選了房間就把這個人移到同房的人下面，表格自然排在一起 */
+    var tr = trip(), idx = +el.dataset.room, who = tr.fees[idx];
+    who.room = el.value ? +el.value : '';
+    if(who.room){
+      tr.fees.splice(idx, 1);
+      var last = -1;
+      tr.fees.forEach(function(f, k){ if(+f.room === who.room && !!f.self === !!who.self) last = k; });
+      if(last > -1) tr.fees.splice(last + 1, 0, who);
+      else tr.fees.splice(idx, 0, who);
+    }
     save(); return render();
   }
   if(el.dataset && el.dataset.s){ S[el.dataset.s] = el.value; save(); return render(); }
