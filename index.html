@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="12.4">
+<meta name="app-version" content="12.5">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1098,6 +1098,19 @@ function downloadExcel(){
     String(t.date||'').replace(/\./g,'') + (t.place||'出遊') + '收費名單.xlsx');
 }
 
+/* 保險名單單獨匯出成 Excel，給保險業務直接用 */
+function downloadInsExcel(){
+  var t = trip(), g = insPeople(t);
+  var rows = [{h:34, cells:[
+    {c:1, v:'序號', s:XS.phead}, {v:'姓名', s:XS.phead}, {v:'出生年月日', s:XS.phead}, {v:'身分證字號', s:XS.phead}]}];
+  g.forEach(function(p, i){
+    rows.push({h:30, cells:[
+      {c:1, v:i+1, n:true, s:XS.pcellS}, {v:p.name||'', s:XS.pcellS},
+      {v:p.birth||'', s:XS.pcellS}, {v:p.id||'', s:XS.pcellS}]});
+  });
+  xdownload([{name:'保險名單', cols:[60,140,160,190], rows:rows, fitPage:true}], insFileName(t) + '.xlsx');
+}
+
 /* ── 名冊挑選器 ── */
 var _pickTarget = null;
 function openPicker(target){
@@ -1468,7 +1481,8 @@ function viewInsure(t){
   return '<div class="stack">' + backBtn()
     + '<div class="muted">有人不想保，按名字右邊的 × 移到下方「不投保」，不會影響收費名單。</div>'
     + body + exHtml
-    + '<button class="btn btn-primary" data-act="print">下載 PDF 給保險人員</button></div>';
+    + '<button class="btn btn-primary" data-act="insxlsx">下載 Excel 給保險業務</button>'
+    + '<button class="btn btn-ghost" style="border:1px solid var(--divider)" data-act="print">下載 PDF</button></div>';
 }
 function insFileName(t){
   return fileName(String(t.date||'').replace(/[.\/]/g,'') + (t.place||'出遊') + '保險名單');
@@ -1904,6 +1918,8 @@ document.addEventListener('click', function(e){
       fees:[], feeDefault:(prev && prev.feeDefault) || 1700, sponsors:[], going:[]});
     S.currentId = id; S.tab = 'trip'; S.screen = null; save(); return render();
   }
+
+  if(a === 'insxlsx'){ downloadInsExcel(); return; }
 
   if(a === 'print'){
     var sheets = document.querySelectorAll('#view .sheet');
