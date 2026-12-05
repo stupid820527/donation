@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="12.9">
+<meta name="app-version" content="13.0">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -241,7 +241,7 @@ var KEY = 'shengyi-ledger-v2';
 var URLKEY = 'shengyi-cloud-url';
 var PWKEY = 'shengyi-pw';
 var CLOUD_DEFAULT = 'https://script.google.com/macros/s/AKfycbwrZOVOoEqt3rNMi36oVM9qEU2B_YJMh2J6j1KOZ7wLhutiqqRZk-7cYiteStG9Wdvh/exec';
-var CLOUD = { url: (localStorage.getItem(URLKEY) || CLOUD_DEFAULT), busy:false, msg:'', pending:false, timer:null, ready:false, pw:(localStorage.getItem(PWKEY) || '') };
+var CLOUD = { url: (localStorage.getItem(URLKEY) || CLOUD_DEFAULT), busy:false, msg:'', pending:false, timer:null, ready:false, pw:(localStorage.getItem(PWKEY) || '820527') };   /* 不用輸入密碼：自動帶入試算表的密碼 */
 
 var ICON = {
   trip:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
@@ -2097,7 +2097,7 @@ document.addEventListener('change', function(e){
 });
 
 render();
-if(!CLOUD.pw) showLock();
+/* 不再跳出密碼畫面；只有試算表的密碼被改掉時才會要求輸入 */
 
 if(CLOUD.url){
   setTimeout(pullCloud, 60);
