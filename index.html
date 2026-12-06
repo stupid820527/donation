@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="13.0">
+<meta name="app-version" content="13.1">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -695,6 +695,10 @@ function viewTrip(t){
     + '<input class="input" data-f="place" value="'+esc(t.place)+'" style="font-family:var(--display);font-size:27px;font-weight:500;min-height:56px"></div>'
     + '<div class="field"><label>日期</label>'
     + '<input class="input num" data-f="date" value="'+esc(t.date)+'"></div>'
+    + '<div class="field"><label>集合時間地點</label>'
+    + '<input class="input" data-f="meet" placeholder="例：聖義堂 8:00" value="'+esc(t.meet||'')+'"></div>'
+    + '<div class="field"><label>穿什麼衣服</label>'
+    + '<input class="input" data-f="wear" placeholder="例：黃色衣服" value="'+esc(t.wear||'')+'"></div>'
     + '</div>';
 
   if(!t.days) t.days = [];
@@ -845,7 +849,9 @@ function feeRow(t, i, no){
           + '<input class="input bare" placeholder="0" inputmode="numeric" data-list="fees" data-i="'+i+'" data-k="due" value="'+esc(x.due)+'"></div></div>'
           + '<button class="drive-t'+(x.self?' on':'')+'" data-self="'+i+'">'+(x.self?'✓ 自行開車':'自行開車')+'</button>'
           + '</div>'
-          + '<div class="fee-b"><div class="fee-f wide"><div class="tag">住宿房間</div>'+roomSelect(x, i)+'</div></div>'
+          + '<div class="fee-b"><div class="fee-f wide"><div class="tag">住宿房間</div>'+roomSelect(x, i)+'</div>'
+          + '<div class="fee-f wide"><div class="tag" style="color:#C55A11">工作（橘字）</div>'
+          + '<input class="input bare" style="color:#C55A11;font-weight:700" placeholder="例：燈1、請金母" data-list="fees" data-i="'+i+'" data-k="job" value="'+esc(x.job||'')+'"></div></div>'
           + '<div class="mt" style="padding-left:32px'+(lack?';color:var(--danger)':'')+'">'
           + esc((r && r.birth) || '缺生日') + ' · ' + esc((r && r.id) || '缺身分證') + '</div>'
           + '</div>';
@@ -944,13 +950,15 @@ function stylesXml(){
     xf(9,0,1,'center')          // pcellS
   ];
   ROOMS.forEach(function(c, k){ xfs.push(xf(3, 3+k, 1, 'center')); });   // 房間顏色的姓名格
+  xfs.push(xf(6, 3+ROOMS.length, 1, 'center', 1));                        // 橘底：集合、穿著
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
     + '<fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts>'
-    + '<fills count="'+(3+ROOMS.length)+'"><fill><patternFill patternType="none"/></fill>'
+    + '<fills count="'+(4+ROOMS.length)+'"><fill><patternFill patternType="none"/></fill>'
     + '<fill><patternFill patternType="gray125"/></fill>'
     + '<fill><patternFill patternType="solid"><fgColor rgb="FFEEECE1"/><bgColor indexed="64"/></patternFill></fill>'
     + ROOMS.map(function(c){ return '<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill></fill>'; }).join('')
+    + '<fill><patternFill patternType="solid"><fgColor rgb="FFF4B183"/><bgColor indexed="64"/></patternFill></fill>'
     + '</fills>'
     + '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+bd+'</borders>'
     + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
@@ -974,12 +982,17 @@ function sheetXml(sh){
       var ref = colName(ci) + rn;
       if(cell.across) merges.push(ref + ':' + colName(ci + cell.across) + rn);
       var sIdx = cell.s || 0, body = '';
-      if(cell.v !== '' && cell.v !== null && cell.v !== undefined){
+      if(cell.rich){
+        body = '<is>' + cell.rich.map(function(r){
+          return '<r><rPr>'+(r.b?'<b/>':'')+'<sz val="'+r.sz+'"/>'+(r.color?'<color rgb="'+r.color+'"/>':'')
+            + '<rFont val="'+r.font+'"/><charset val="136"/></rPr><t xml:space="preserve">'+xesc(r.t)+'</t></r>';
+        }).join('') + '</is>';
+      }else if(cell.v !== '' && cell.v !== null && cell.v !== undefined){
         body = cell.n
           ? '<v>' + (num(cell.v) || 0) + '</v>'
           : '<is><t xml:space="preserve">' + xesc(cell.v) + '</t></is>';
       }
-      var t = (cell.n || !body) ? '' : ' t="inlineStr"';
+      var t = (cell.n && !cell.rich || !body) ? '' : ' t="inlineStr"';
       var out = '<c r="' + ref + '" s="' + sIdx + '"' + t + '>' + body + '</c>';
       if(cell.across){
         for(var k=1;k<=cell.across;k++) out += '<c r="' + colName(ci + k) + rn + '" s="' + sIdx + '"/>';
@@ -1090,25 +1103,46 @@ function rocTitle(t){
   return head + p + '一日進香名單';
 }
 
+function nameCell(fe){
+  var st = nameStyle(fe);
+  if(!String(fe.job||'').trim()) return {v:fe.name||'', s:st};
+  return {s:st, rich:[
+    {t:fe.name||'', sz:22, font:'細明體', b:1},
+    {t:'('+fe.job, sz:16, font:'標楷體', b:1, color:'FFC55A11'}]};
+}
+
 function downloadExcel(){
   var t = trip();
   groupRooms(t);
   var fees = t.fees.filter(function(x){ return !x.self; });
   var selfs = t.fees.filter(function(x){ return x.self; });
   var costs = t.costs, spons = t.sponsors;
+  var ORANGE = 12 + ROOMS.length;
 
   var right = costs.map(function(c){ return {kind:'item', name:(c.name||'') + (c.calc ? '  ' + calcText(c.calc) : ''), amt:c.amount}; });
   right.push({kind:'gap'});
   right.push({kind:'head', name:'贊助'});
   spons.forEach(function(s){ right.push({kind:'item', name:s.name, amt:s.amount}); });
 
+  /* 自行開車放右邊，貼齊主表最下面 */
+  var selfBlock = [];
+  if(selfs.length){
+    selfBlock.push({kind:'shead'});
+    selfs.forEach(function(fe){ selfBlock.push({kind:'self', fe:fe}); });
+    var start = Math.max(right.length + 1, fees.length - selfBlock.length);
+    while(right.length < start) right.push({kind:'blank'});
+    right = right.concat(selfBlock);
+  }
+
   var n = Math.max(fees.length, right.length);
   var rows = [];
 
-  rows.push({h:41, cells:[{c:2, v:rocTitle(t), s:XS.title, across:3}]});
+  rows.push({h:41, cells:[{c:2, v:rocTitle(t), s:XS.title, across:3}]
+    .concat(String(t.wear||'').trim() ? [{c:6, v:t.wear, s:ORANGE, across:1}] : [])});
   rows.push({h:39, cells:[
     {c:2, v:'姓名', s:XS.head}, {v:'桌號', s:XS.head}, {v:'費用', s:XS.head},
-    {c:6, v:'費用', s:XS.head}]});
+    String(t.meet||'').trim() ? {c:5, v:'集合時間：'+t.meet, s:ORANGE} : {c:5, v:'', s:XS.cell},
+    {c:6, v:'費用', s:XS.head, across:1}]});
 
   for(var i=0;i<n;i++){
     var fe = fees[i], rt = right[i], cells = [];
@@ -1117,31 +1151,26 @@ function downloadExcel(){
     }
     if(fe){
       cells.push({c:1, v:i+1, n:true, s:XS.idx});
-      cells.push({v:fe.name||'', s:nameStyle(fe)});
+      cells.push(nameCell(fe));
       cells.push({v:fe.table||'', s:XS.cell});
       cells.push(String(fe.due||'').trim() ? {v:num(fe.due), n:true, s:XS.cell} : {v:'', s:XS.cell});
     }
-    if(rt && rt.kind === 'gap') cells.push({c:5, v:'', s:XS.cell}, {v:'', s:XS.cell});
-    if(rt && rt.kind !== 'gap'){
+    if(rt && rt.kind === 'gap') cells.push({c:5, v:'', s:XS.cell}, {v:'', s:XS.cell, across:1});
+    if(rt && (rt.kind === 'item' || rt.kind === 'head')){
       var st = rt.kind === 'head' ? XS.head : XS.item;
       cells.push({c:5, v:rt.name||'', s:st});
       cells.push(rt.kind === 'head'
-        ? {v:'', s:XS.head}
-        : (String(rt.amt||'').trim() ? {v:num(rt.amt), n:true, s:XS.cell} : {v:'', s:XS.cell}));
+        ? {v:'', s:XS.head, across:1}
+        : (String(rt.amt||'').trim() ? {v:num(rt.amt), n:true, s:XS.cell, across:1} : {v:'', s:XS.cell, across:1}));
+    }
+    if(rt && rt.kind === 'shead') cells.push({c:5, v:'自行開車', s:XS.head}, {v:'桌號', s:XS.head}, {v:'費用', s:XS.head});
+    if(rt && rt.kind === 'self'){
+      cells.push({c:5, v:'', s:XS.cell});
+      cells[cells.length-1] = Object.assign(nameCell(rt.fe), {c:5});
+      cells.push({v:rt.fe.table||'', s:XS.cell});
+      cells.push(String(rt.fe.due||'').trim() ? {v:num(rt.fe.due), n:true, s:XS.cell} : {v:'', s:XS.cell});
     }
     rows.push({h:39, cells:cells});
-  }
-
-  if(selfs.length){
-    rows.push({h:20, cells:[]});
-    rows.push({h:39, cells:[{c:2, v:'自行開車', s:XS.head}, {v:'桌號', s:XS.head}, {v:'費用', s:XS.head}]});
-    selfs.forEach(function(fe, k){
-      rows.push({h:39, cells:[
-        {c:1, v:k+1, n:true, s:XS.idx},
-        {v:fe.name||'', s:nameStyle(fe)},
-        {v:fe.table||'', s:XS.cell},
-        String(fe.due||'').trim() ? {v:num(fe.due), n:true, s:XS.cell} : {v:'', s:XS.cell}]});
-    });
   }
 
   (t.days||[]).forEach(function(d){
@@ -1158,7 +1187,7 @@ function downloadExcel(){
     if(String(d.stay||'').trim()) rows.push({h:39, cells:[{c:2, v:(d.label||'')+'住宿：'+d.stay, s:XS.item, across:2}]});
   });
 
-  var sheet1 = {name:(t.place||'出遊').slice(0,24), cols:[58,196,71,112,282,202], rows:rows};
+  var sheet1 = {name:(t.place||'出遊').slice(0,24), cols:[58,280,71,112,282,101,112], rows:rows};
 
   var g = insPeople(t);
   var iRows = [{h:34, cells:[
@@ -1490,7 +1519,7 @@ function viewSheet(t){
         if(x === '__SELF__') return cut < arr.length-1 ? '<div class="trow" style="font-weight:700;color:var(--accent-700)"><div>自行開車</div></div>' : '';
         if(i > cut) i = i - cut - 1;
         return '<div class="trow"><div class="c-no">'+(i+1)+'</div>'
-          + '<div class="c-nm" style="'+(x.room?'background:'+roomColor(x.room)+';-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:0 4px;border-radius:3px':'')+'">'+esc(x.name||'—')+'</div>'
+          + '<div class="c-nm" style="'+(x.room?'background:'+roomColor(x.room)+';-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:0 4px;border-radius:3px':'')+'">'+esc(x.name||'—')+(x.job?'<span style="color:#C55A11;font-size:.8em">('+esc(x.job)+'</span>':'')+'</div>'
           + '<div class="c-gr">'+esc(x.table||'—')+'</div>'
           + '<div class="c-r">'+fmt(x.due)+'</div>'
           + '<div class="c-r" style="width:44px'+(x.paid?'':';color:var(--danger)')+'">'+(x.paid?'✓':'未')+'</div></div>';
