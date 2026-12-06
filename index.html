@@ -2143,6 +2143,10 @@ render();
         busy = false;
         var m = html.match(/name="app-version" content="([^"]+)"/);
         if(m && m[1] !== mine){
+          var tried = '';
+          try{ tried = sessionStorage.getItem('upd-tried') || ''; }catch(e){}
+          if(tried === m[1]) return;          /* 同一版只自動重載一次，避免一直重整 */
+          try{ sessionStorage.setItem('upd-tried', m[1]); }catch(e){}
           var go = function(){ location.replace(location.pathname + '?v=' + m[1]); };
           if(CLOUD.pending || CLOUD.busy) setTimeout(go, 3000); else go();
         }
