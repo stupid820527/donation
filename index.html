@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="13.4">
+<meta name="app-version" content="13.5">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -616,8 +616,9 @@ function today(){
   return (d.getFullYear()-1911) + '.' + ('0'+(d.getMonth()+1)).slice(-2) + '.' + ('0'+d.getDate()).slice(-2);
 }
 function rosterOf(name){
-  var n = String(name||'').trim(), out = null;
-  S.roster.forEach(function(r){ if(String(r.name).trim() === n) out = r; });
+  var n = baseName(name), out = null;
+  S.roster.forEach(function(r){ if(!out && baseName(r.name) === n && (r.birth || r.id)) out = r; });
+  if(!out) S.roster.forEach(function(r){ if(!out && baseName(r.name) === n) out = r; });
   return out;
 }
 function insPeople(t){
@@ -659,6 +660,17 @@ function groupRooms(t){
 function render(){
   var v = document.getElementById('view');
   var t = trip();
+  var fixed = dedupeRoster();
+  /* 舊資料裡「名字(工作」拆開：括號後面放進工作欄 */
+  (t && t.fees || []).forEach(function(f){
+    if(!/[(（]/.test(f.name||'')) return;
+    var parts = String(f.name).split(/[(（]/);
+    var jb = parts.slice(1).join('(').replace(/[)）]\s*$/,'').trim();
+    f.name = parts[0].trim();
+    if(jb && !f.job) f.job = jb;
+    fixed = true;
+  });
+  if(fixed) save();
   groupRooms(t);
   var key = S.tab + '|' + (S.screen||'') + '|' + S.currentId;
   var keep = (key === _lastKey);
@@ -1342,12 +1354,38 @@ function confirmPicker(){
 }
 
 /* ── 新名字自動進名冊 ── */
+/* 姓名正規化：去掉空白、看不見的字元，以及括號後面的備註（例：徐金鸞(水果 → 徐金鸞） */
+function baseName(name){
+  return String(name||'').replace(/[\u200B-\u200D\uFEFF]/g,'').split(/[(（]/)[0].replace(/[\s\u3000]+/g,'');
+}
 function syncRoster(name){
-  var n = String(name||'').trim();
+  var n = baseName(name);
   if(!n) return;
-  for(var i=0;i<S.roster.length;i++) if(String(S.roster[i].name).trim() === n) return;
+  for(var i=0;i<S.roster.length;i++) if(baseName(S.roster[i].name) === n) return;
   S.roster.push({name:n, birth:'', id:''});
   save();
+}
+/* 名冊去重複：同一個名字只留一筆，生日、身分證互相補齊；身分證不同的視為不同人 */
+function dedupeRoster(){
+  if(!S.roster || !S.roster.length) return false;
+  var out = [], changed = false;
+  S.roster.forEach(function(r){
+    var n = baseName(r.name);
+    if(!n){ if(r.birth || r.id){ out.push(r); } else changed = true; return; }
+    if(n !== r.name){ r.name = n; changed = true; }
+    var hit = null;
+    out.forEach(function(o){
+      if(hit || o.name !== n) return;
+      if(o.id && r.id && String(o.id).trim().toUpperCase() !== String(r.id).trim().toUpperCase()) return;
+      hit = o;
+    });
+    if(!hit){ out.push(r); return; }
+    if(!hit.birth && r.birth) hit.birth = r.birth;
+    if(!hit.id && r.id) hit.id = r.id;
+    changed = true;
+  });
+  if(changed) S.roster = out;
+  return changed;
 }
 
 var BAGS_PER_BOX = 8;
@@ -2175,6 +2213,13 @@ document.addEventListener('change', function(e){
   if(el.id === 'pudupick'){ S.puduId = el.value; save(); return render(); }
   if(el.dataset && el.dataset.list && el.dataset.k === 'name'
      && (el.dataset.list === 'fees' || el.dataset.list === 'sponsors' || el.dataset.list === 'pudu')){
+    if(el.dataset.list === 'fees' && /[(（]/.test(el.value)){
+      var fr = trip().fees[+el.dataset.i], parts = el.value.split(/[(（]/);
+      fr.name = parts[0].trim();
+      var jb = parts.slice(1).join('(').replace(/[)）]\s*$/,'').trim();
+      if(jb && !fr.job) fr.job = jb;
+      syncRoster(fr.name); save(); return render();
+    }
     syncRoster(el.value);
   }
   if(el.id !== 'importer') return;
