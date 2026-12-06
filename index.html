@@ -6,10 +6,12 @@
 <meta name="theme-color" content="#f3f2f2">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="13.1">
+<meta name="app-version" content="13.2">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2127,6 +2129,30 @@ document.addEventListener('change', function(e){
 
 render();
 /* 不再跳出密碼畫面；只有試算表的密碼被改掉時才會要求輸入 */
+
+/* 自動更新：打開或切回 App 時檢查網站有沒有新版，有就自動重新載入 */
+(function(){
+  var mine = (document.querySelector('meta[name="app-version"]')||{}).content || '';
+  var busy = false;
+  function check(){
+    if(busy || !navigator.onLine) return;
+    busy = true;
+    fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'})
+      .then(function(r){ return r.text(); })
+      .then(function(html){
+        busy = false;
+        var m = html.match(/name="app-version" content="([^"]+)"/);
+        if(m && m[1] !== mine){
+          var go = function(){ location.replace(location.pathname + '?v=' + m[1]); };
+          if(CLOUD.pending || CLOUD.busy) setTimeout(go, 3000); else go();
+        }
+      })
+      .catch(function(){ busy = false; });
+  }
+  setTimeout(check, 1500);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) check(); });
+  window.addEventListener('pageshow', function(e){ if(e.persisted) check(); });
+})();
 
 if(CLOUD.url){
   setTimeout(pullCloud, 60);
