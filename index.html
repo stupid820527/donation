@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="13.3">
+<meta name="app-version" content="13.4">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -180,6 +180,7 @@ input[style*="font-weight:500"],span[style*="font-weight:500"],div[style*="font-
 .modal-in{background:var(--bg);width:100%;max-width:640px;max-height:86vh;display:flex;flex-direction:column;
   border-top-left-radius:4px;border-top-right-radius:4px;border:1px solid var(--divider)}
 .modal-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--divider)}
+.notes{width:100%;min-height:140px;padding:12px;font:inherit;font-size:17px;line-height:1.6;resize:vertical;background:#FFF8E6;border:1px solid #E8C77A;border-radius:4px;color:#222}
 .pv{width:100%;min-width:620px;border-collapse:collapse;table-layout:fixed;font-family:'Noto Serif TC',serif;font-size:clamp(11px,1.9vw,15px);color:#111;line-height:1.2}
 .pv td{padding:1px 3px;overflow:hidden;white-space:nowrap;vertical-align:middle}
 .modal-hd h3{font-family:var(--display);font-weight:400;font-size:21px;margin:0}
@@ -797,6 +798,11 @@ function viewTrip(t){
     + '<button class="btn btn-secondary" data-act="insure">匯出保險名單 PDF</button>'
     + '<button class="btn btn-secondary" data-act="excel">匯出收費名單 Excel（原表格式）</button>'
     + '</div>';
+
+  /* 備註：只記錄，不會匯出 */
+  h += '<div><div class="sec"><div class="sec-t">⚠️ 備註 · 注意事項</div><div class="rule"></div></div>'
+    + '<textarea class="input notes" data-f="notes" rows="5" placeholder="例：林小姐暈車要坐前面、記得帶紅包袋、遊覽車司機電話…">'+esc(t.notes||'')+'</textarea>'
+    + '<div class="muted" style="margin-top:6px">只記在 App 裡，不會出現在匯出的檔案。</div></div>';
 
   return h + '</div>';
 }
@@ -1783,6 +1789,7 @@ document.addEventListener('input', function(e){
   if(el.dataset.f){
     trip()[el.dataset.f] = el.value;
     save();
+    if(el.dataset.f === 'notes'){ el.style.height = 'auto'; el.style.height = Math.max(140, el.scrollHeight + 2) + 'px'; }
     if(el.dataset.f === 'feeDefault') return;
     return;
   }
