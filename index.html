@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="13.5">
+<meta name="app-version" content="13.6">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -661,6 +661,21 @@ function render(){
   var v = document.getElementById('view');
   var t = trip();
   var fixed = dedupeRoster();
+  /* 修正：徐金鑾（金字旁）是打錯字，統一成名冊裡有資料的徐金鸞；移除多人合寫的名冊項目 */
+  {
+    var before = JSON.stringify([S.trips, S.roster, S.puduEvents]);
+    var ren = function(o){ if(o && o.name && baseName(o.name) === '徐金鑾') o.name = '徐金鸞'; };
+    (S.trips||[]).forEach(function(tt){ (tt.fees||[]).forEach(ren); (tt.sponsors||[]).forEach(ren);
+      if(tt.noIns) tt.noIns = tt.noIns.map(function(n){ return n === '徐金鑾' ? '徐金鸞' : n; }); });
+    (S.puduEvents||[]).forEach(function(ev){ (ev.rows||[]).forEach(ren); });
+    S.roster = (S.roster||[]).filter(function(r){
+      if(r.birth || r.id) return true;
+      var n = baseName(r.name);
+      return n !== '徐金鑾' && n !== '羅阡毓許絨騏';
+    });
+    dedupeRoster();
+    if(JSON.stringify([S.trips, S.roster, S.puduEvents]) !== before) fixed = true;
+  }
   /* 舊資料裡「名字(工作」拆開：括號後面放進工作欄 */
   (t && t.fees || []).forEach(function(f){
     if(!/[(（]/.test(f.name||'')) return;
@@ -1359,6 +1374,7 @@ function baseName(name){
   return String(name||'').replace(/[\u200B-\u200D\uFEFF]/g,'').split(/[(（]/)[0].replace(/[\s\u3000]+/g,'');
 }
 function syncRoster(name){
+  if(/\S[\s\u3000、,，&＆]+\S/.test(String(name||'').trim())) return;   /* 「羅阡毓 許絨騏」這種多人合寫的不進名冊 */
   var n = baseName(name);
   if(!n) return;
   for(var i=0;i<S.roster.length;i++) if(baseName(S.roster[i].name) === n) return;
