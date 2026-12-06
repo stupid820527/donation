@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="13.2">
+<meta name="app-version" content="13.3">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -180,6 +180,8 @@ input[style*="font-weight:500"],span[style*="font-weight:500"],div[style*="font-
 .modal-in{background:var(--bg);width:100%;max-width:640px;max-height:86vh;display:flex;flex-direction:column;
   border-top-left-radius:4px;border-top-right-radius:4px;border:1px solid var(--divider)}
 .modal-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--divider)}
+.pv{width:100%;min-width:620px;border-collapse:collapse;table-layout:fixed;font-family:'Noto Serif TC',serif;font-size:clamp(11px,1.9vw,15px);color:#111;line-height:1.2}
+.pv td{padding:1px 3px;overflow:hidden;white-space:nowrap;vertical-align:middle}
 .modal-hd h3{font-family:var(--display);font-weight:400;font-size:21px;margin:0}
 .modal-body{flex:1;overflow:auto;padding:6px 18px}
 .modal-ft{display:flex;gap:10px;padding:14px 18px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--divider)}
@@ -1023,7 +1025,71 @@ function sheetXml(sh){
     + '</worksheet>';
 }
 
-function xdownload(sheets, filename){
+/* ── 匯出前先預覽 ── */
+function previewCss(si){
+  var B = 'border:1px solid #444;';
+  if(si >= 12 && si < 12 + ROOMS.length) return B+'background:#'+ROOMS[si-12]+';font-weight:700;font-size:1.15em;text-align:center';
+  if(si === 12 + ROOMS.length) return B+'background:#F4B183;font-weight:700;text-align:center;font-size:.85em';
+  return ({
+    1:'font-weight:700;font-size:1.45em;text-align:center',
+    2:B+'background:#EEECE1;font-weight:700;font-size:1.15em;text-align:center',
+    3:B+'background:#EEECE1;font-weight:700;font-size:1.15em;text-align:center',
+    4:B+'font-weight:700;font-size:1.15em;text-align:center',
+    5:B+'font-size:1.15em;text-align:center',
+    6:B+'font-weight:700;font-size:1.15em;text-align:left',
+    7:B+'font-weight:700;font-size:1.4em;text-align:center',
+    8:B+'font-weight:700;text-align:center',
+    9:B+'font-weight:700;font-size:1.1em;text-align:center',
+    10:B+'font-weight:700;font-size:.8em;text-align:center',
+    11:B+'font-weight:700;text-align:center'
+  })[si] || '';
+}
+function sheetHtml(sh){
+  var ncol = (sh.cols||[]).length, total = (sh.cols||[]).reduce(function(a,b){return a+b;},0) || 1;
+  var h = '<table class="pv"><colgroup>' + (sh.cols||[]).map(function(w){
+    return '<col style="width:'+(w/total*100).toFixed(2)+'%">'; }).join('') + '</colgroup>';
+  sh.rows.forEach(function(r){
+    var map = {}, ci = 0;
+    (r.cells||[]).forEach(function(c){ ci = c.c || (ci + 1); map[ci] = c; ci += (c.across||0); });
+    h += '<tr style="height:'+Math.round((r.h||20)*0.55)+'px">';
+    for(var k = 1; k <= ncol; k++){
+      var c = map[k];
+      if(!c){ h += '<td></td>'; continue; }
+      var txt = c.rich ? c.rich.map(function(x){
+          return x.color ? '<span style="color:#'+x.color.slice(2)+';font-size:.72em">'+esc(x.t)+'</span>' : esc(x.t); }).join('')
+        : esc(c.n ? fmt(num(c.v)) : (c.v==null?'':c.v));
+      if(c.n && (c.v === '' || c.v == null)) txt = '';
+      h += '<td'+(c.across?' colspan="'+(c.across+1)+'"':'')+' style="'+previewCss(c.s||0)+'">'+txt+'</td>';
+      k += (c.across||0);
+    }
+    h += '</tr>';
+  });
+  return h + '</table>';
+}
+var _pv = null;
+function showPreview(sheets, filename){
+  _pv = {sheets:sheets, filename:filename, i:0};
+  var el = document.getElementById('preview');
+  if(!el){ el = document.createElement('div'); el.id = 'preview'; el.className = 'modal'; document.body.appendChild(el); }
+  var tabs = sheets.length > 1 ? '<div style="display:flex;gap:8px;padding:10px 18px 0">' + sheets.map(function(sh, i){
+      return '<button class="btn btn-ghost" style="width:auto;min-height:38px;font-size:14px;border:1px solid '+(i===_pv.i?'var(--accent-700)':'var(--divider)')+'" data-pvtab="'+i+'">'+esc(sheetName(sh.name, i))+'</button>';
+    }).join('') + '</div>' : '';
+  el.innerHTML = '<div class="modal-in" style="max-width:960px;max-height:94vh">'
+    + '<div class="modal-hd"><h3>預覽</h3><button class="x" data-act="pvclose" aria-label="關閉">'+X+'</button></div>'
+    + tabs
+    + '<div class="modal-body" style="background:#fff;padding:12px"><div class="muted" style="margin-bottom:8px">'+esc(fileName(filename))+'</div>'
+    + sheetHtml(sheets[_pv.i]) + '</div>'
+    + '<div class="modal-ft"><button class="btn btn-ghost" style="border:1px solid var(--divider)" data-act="pvclose">關閉</button>'
+    + '<button class="btn btn-primary" data-act="pvdownload">下載 Excel</button></div></div>';
+  document.body.style.overflow = 'hidden';
+}
+function closePreview(){
+  var el = document.getElementById('preview'); if(el) el.remove();
+  document.body.style.overflow = ''; _pv = null;
+}
+
+function xdownload(sheets, filename, direct){
+  if(!direct){ showPreview(sheets, filename); return; }
   var files = [
     {name:'[Content_Types].xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -1780,7 +1846,7 @@ function refreshPudu(){
 }
 
 document.addEventListener('click', function(e){
-  var el = e.target.closest('[data-tab],[data-act],[data-add],[data-del],[data-self],[data-noins],[data-yesins],[data-go],[data-trip],[data-paid],[data-pudupaid],[data-ungo],[data-deltrip],[data-pudugo],[data-delpudu],[data-move],[data-addtemple],[data-deltemple],[data-delday]');
+  var el = e.target.closest('[data-tab],[data-act],[data-pvtab],[data-add],[data-del],[data-self],[data-noins],[data-yesins],[data-go],[data-trip],[data-paid],[data-pudupaid],[data-ungo],[data-deltrip],[data-pudugo],[data-delpudu],[data-move],[data-addtemple],[data-deltemple],[data-delday]');
   if(!el) return;
 
   if(el.dataset.tab){ S.tab = el.dataset.tab; S.screen = null; return render(); }
@@ -1923,6 +1989,9 @@ document.addEventListener('click', function(e){
   if(el.dataset.del){ listOf(el.dataset.del).splice(+el.dataset.i,1); save(); return render(); }
 
   var a = el.dataset.act;
+  if(el.dataset.pvtab !== undefined && _pv){ _pv.i = +el.dataset.pvtab; showPreview(_pv.sheets, _pv.filename); return; }
+  if(a === 'pvclose'){ closePreview(); return; }
+  if(a === 'pvdownload' && _pv){ var pv = _pv; closePreview(); xdownload(pv.sheets, pv.filename, true); return; }
   if(a === 'unlock'){ tryUnlock(); return; }
   if(a === 'logout'){
     var synced = Number(localStorage.getItem('shengyi-cloud-at')) || 0;
