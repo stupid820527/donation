@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="13.9">
+<meta name="app-version" content="14.0">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -780,13 +780,11 @@ function viewTrip(t){
     + '</div>'
     + '<button class="btn btn-ghost btn-inline" data-add="costs" style="margin-top:10px">＋ 新增費用項目</button></div>';
 
-  var lackN = t.fees.filter(function(x){
-    var r = rosterOf(x.name);
-    return !r || !r.birth || !r.id;
-  }).length;
+  var lackList = insPeople(t).filter(function(p){ return !p.birth || !p.id; }).map(function(p){ return p.name; });
+  var lackN = lackList.length;
   h += '<div><div class="sec"><div class="sec-t">誰要去 · 收費</div><div class="rule"></div>'
     + '<div class="sec-n" data-fees-n>'+t.fees.length+' 位'+(t.fees.some(function(x){return x.self;})?'（自行開車 '+t.fees.filter(function(x){return x.self;}).length+'）':'')+' · 未繳 '+t.fees.filter(function(x){return !x.paid;}).length+'</div></div>'
-    + (lackN ? '<div class="muted" style="color:var(--danger);margin-bottom:8px">'+lackN+' 位缺生日或身分證，投保名單會漏掉 — 到名冊補齊</div>' : '')
+    + (lackN ? '<div class="muted" style="color:var(--danger);margin-bottom:8px">'+lackN+' 位缺生日或身分證：'+esc(lackList.join('、'))+'。保險名單上這幾格會是空白，請到名冊補齊</div>' : '')
     + '<div class="box" style="margin-bottom:10px">'
     + '<div class="grow"><div class="tag">每人費用（預設）</div>'
     + '<input class="input bare num" style="font-size:18px" inputmode="numeric" data-f="feeDefault" value="'+esc(t.feeDefault)+'"></div>'
