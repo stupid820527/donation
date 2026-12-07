@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="14.0">
+<meta name="app-version" content="14.1">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -731,9 +731,9 @@ function viewTrip(t){
     + '<div class="field"><label>日期</label>'
     + '<input class="input num" data-f="date" value="'+esc(t.date)+'"></div>'
     + '<div class="field"><label>集合時間地點</label>'
-    + '<input class="input" data-f="meet" placeholder="例：聖義堂 8:00" value="'+esc(t.meet||'')+'"></div>'
+    + '<input class="input" data-f="meet" value="'+esc(t.meet||'')+'"></div>'
     + '<div class="field"><label>穿什麼衣服</label>'
-    + '<input class="input" data-f="wear" placeholder="例：黃色衣服" value="'+esc(t.wear||'')+'"></div>'
+    + '<input class="input" data-f="wear" value="'+esc(t.wear||'')+'"></div>'
     + '</div>';
 
   if(!t.days) t.days = [];
@@ -759,7 +759,7 @@ function viewTrip(t){
             }).join('')
           + '<button class="btn btn-ghost btn-inline" data-addtemple="'+di+'" style="padding-left:6px">＋ 新增廟宇</button>'
           + '<div class="fee-f" style="padding-left:6px"><div class="tag">住宿（可留空）</div>'
-          + '<input class="input bare" placeholder="例：枋客文旅" data-day="'+di+'" data-dk="stay" value="'+esc(d.stay)+'"></div>'
+          + '<input class="input bare" data-day="'+di+'" data-dk="stay" value="'+esc(d.stay)+'"></div>'
           + '</div>';
       }).join('') : '<div class="muted">還沒有行程。按下面新增第一天，輸入廟宇時會自動跳出以前去過的廟。</div>')
     + '</div>'
@@ -829,7 +829,7 @@ function viewTrip(t){
 
   /* 備註：只記錄，不會匯出 */
   h += '<div><div class="sec"><div class="sec-t">⚠️ 備註 · 注意事項</div><div class="rule"></div></div>'
-    + '<textarea class="input notes" data-f="notes" rows="5" placeholder="例：林小姐暈車要坐前面、記得帶紅包袋、遊覽車司機電話…">'+esc(t.notes||'')+'</textarea>'
+    + '<textarea class="input notes" data-f="notes" rows="5">'+esc(t.notes||'')+'</textarea>'
     + '<div class="muted" style="margin-top:6px">只記在 App 裡，不會出現在匯出的檔案。</div></div>';
 
   return h + '</div>';
@@ -889,7 +889,7 @@ function feeRow(t, i, no){
           + '</div>'
           + '<div class="fee-b"><div class="fee-f wide"><div class="tag">住宿房間</div>'+roomSelect(x, i)+'</div>'
           + '<div class="fee-f wide"><div class="tag" style="color:#C55A11">工作（橘字）</div>'
-          + '<input class="input bare" style="color:#C55A11;font-weight:700" placeholder="例：燈1、請金母" data-list="fees" data-i="'+i+'" data-k="job" value="'+esc(x.job||'')+'"></div></div>'
+          + '<input class="input bare" style="color:#C55A11;font-weight:700" data-list="fees" data-i="'+i+'" data-k="job" value="'+esc(x.job||'')+'"></div></div>'
           + '<div class="mt" style="padding-left:32px'+(lack?';color:var(--danger)':'')+'">'
           + esc((r && r.birth) || '缺生日') + ' · ' + esc((r && r.id) || '缺身分證') + '</div>'
           + '</div>';
@@ -1022,8 +1022,9 @@ function sheetXml(sh){
       var sIdx = cell.s || 0, body = '';
       if(cell.rich){
         body = '<is>' + cell.rich.map(function(r){
-          return '<r><rPr>'+(r.b?'<b/>':'')+'<sz val="'+r.sz+'"/>'+(r.color?'<color rgb="'+r.color+'"/>':'')
-            + '<rFont val="'+r.font+'"/><charset val="136"/></rPr><t xml:space="preserve">'+xesc(r.t)+'</t></r>';
+          /* rPr 裡的順序一定要是 rFont → charset → b → color → sz，Excel 才認得顏色 */
+          return '<r><rPr><rFont val="'+r.font+'"/><charset val="136"/>'+(r.b?'<b/>':'')
+            + '<color rgb="'+(r.color||'FF000000')+'"/><sz val="'+r.sz+'"/></rPr><t xml:space="preserve">'+xesc(r.t)+'</t></r>';
         }).join('') + '</is>';
       }else if(cell.v !== '' && cell.v !== null && cell.v !== undefined){
         body = cell.n
