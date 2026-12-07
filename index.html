@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="14.2">
+<meta name="app-version" content="14.3">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -418,8 +418,15 @@ function save(silent){
   }catch(e){
     setSaved('無法儲存（瀏覽器阻擋）');
   }
-  if(!silent) queuePush();
+  if(!silent){
+    try{ localStorage.setItem('shengyi-dirty', '1'); }catch(e){}
+    queuePush();
+  }
 }
+function cloudBase(){ try{ return Number(localStorage.getItem('shengyi-cloud-base')) || 0; }catch(e){ return 0; } }
+function setCloudBase(v){ try{ localStorage.setItem('shengyi-cloud-base', String(v)); }catch(e){} }
+function isDirty(){ try{ return localStorage.getItem('shengyi-dirty') === '1'; }catch(e){ return false; } }
+function clearDirty(){ try{ localStorage.removeItem('shengyi-dirty'); }catch(e){} }
 
 function setSaved(txt){
   var el = document.getElementById('saved');
@@ -434,38 +441,68 @@ function queuePush(){
   CLOUD.timer = setTimeout(pushCloud, 1200);
 }
 
+/* 上傳前先看雲端：如果別人在這之間改過（雲端版本 ≠ 這台上次同步的版本），
+   就不上傳，改成載入雲端最新資料，避免把別人的資料蓋掉 */
 function pushCloud(cb){
   if(!CLOUD.url){ if(cb) cb(false,'尚未設定網址'); return; }
   if(!CLOUD.ready){ CLOUD.pending = true; if(cb) cb(false,'等待取回雲端資料'); return; }
   if(CLOUD.busy){ CLOUD.pending = true; if(cb) cb(false,'同步中'); return; }
   CLOUD.busy = true;
-  var stamp = S.updatedAt || Date.now();
-  fetch(CLOUD.url, {
-    method:'POST', redirect:'follow',
-    headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body: JSON.stringify({pw:CLOUD.pw, data:snapshot(), updatedAt:stamp})
-  }).then(function(r){ return r.json(); }).then(function(j){
-    CLOUD.busy = false;
-    if(j && j.ok){
-      localStorage.setItem('shengyi-cloud-at', String(stamp));
-      CLOUD.msg = '已同步到試算表 ' + clock();
-      setSaved('已同步 ' + clock());
-    }else if(j && j.error === 'badpw'){
-      badPassword();
-    }else{
-      CLOUD.msg = '同步失敗：' + ((j && j.error) || '試算表回應異常');
+  CLOUD.pending = false;
+  fetch(CLOUD.url + (CLOUD.url.indexOf('?')>-1?'&':'?') + 't=' + Date.now() + '&pw=' + encodeURIComponent(CLOUD.pw), {redirect:'follow'})
+    .then(function(r){ return r.json(); }).then(function(g){
+      if(g && g.error === 'badpw'){ CLOUD.busy = false; badPassword(); return; }
+      if(!g || !g.ok) throw new Error('read');
+      var theirs = Number(g.updatedAt) || 0;
+      if(g.data && theirs !== cloudBase()){
+        CLOUD.busy = false;
+        conflictAdopt(g);
+        if(cb) cb(false, CLOUD.msg);
+        return;
+      }
+      var stamp = Math.max(Date.now(), theirs + 1);
+      return fetch(CLOUD.url, {
+        method:'POST', redirect:'follow',
+        headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body: JSON.stringify({pw:CLOUD.pw, data:snapshot(), updatedAt:stamp})
+      }).then(function(r){ return r.json(); }).then(function(j){
+        CLOUD.busy = false;
+        if(j && j.ok){
+          setCloudBase(stamp);
+          if(!CLOUD.pending) clearDirty();
+          localStorage.setItem('shengyi-cloud-at', String(stamp));
+          CLOUD.msg = '已同步到試算表 ' + clock();
+          setSaved('已同步 ' + clock());
+        }else if(j && j.error === 'badpw'){
+          badPassword();
+        }else{
+          CLOUD.msg = '同步失敗：' + ((j && j.error) || '試算表回應異常');
+          setSaved('同步失敗，資料仍在本機');
+        }
+        if(CLOUD.pending){ CLOUD.pending = false; queuePush(); }
+        updateCloudBox();
+        if(cb) cb(!!(j && j.ok), CLOUD.msg);
+      });
+    }).catch(function(err){
+      CLOUD.busy = false;
+      CLOUD.msg = '連不上試算表，資料先存在這台';
       setSaved('同步失敗，資料仍在本機');
-    }
-    if(CLOUD.pending){ CLOUD.pending = false; queuePush(); }
-    updateCloudBox();
-    if(cb) cb(!!(j && j.ok), CLOUD.msg);
-  }).catch(function(err){
-    CLOUD.busy = false;
-    CLOUD.msg = '連不上試算表（網址錯誤或未開放存取）';
-    setSaved('同步失敗，資料仍在本機');
-    updateCloudBox();
-    if(cb) cb(false, CLOUD.msg);
-  });
+      updateCloudBox();
+      if(cb) cb(false, CLOUD.msg);
+    });
+}
+function conflictAdopt(g){
+  var hadEdits = isDirty();
+  adopt(g.data);
+  setCloudBase(Number(g.updatedAt) || 0);
+  clearDirty();
+  CLOUD.pending = false;
+  clearTimeout(CLOUD.timer);
+  save(true);
+  CLOUD.msg = hadEdits ? '別人剛改過資料，已換成最新的。妳剛剛改的請再輸入一次' : '已取回最新資料 ' + clock();
+  setSaved(hadEdits ? '別人剛改過，已換成最新資料，請重新輸入剛剛的修改' : '已同步 ' + clock());
+  render();
+  updateCloudBox();
 }
 
 function pullCloud(cb){
@@ -479,19 +516,16 @@ function pullCloud(cb){
       if(j && j.ok) CLOUD.ready = true;
       if(!j || !j.ok){ CLOUD.msg = '讀取失敗：' + ((j && j.error) || '試算表回應異常'); updateCloudBox(); if(cb) cb(false); return; }
       if(!j.data){ CLOUD.msg = '試算表還是空的，會把這台的資料上傳'; updateCloudBox(); pushCloud(); if(cb) cb(true); return; }
-      var mine = S.updatedAt || 0, theirs = Number(j.updatedAt) || 0;
-      if(theirs > mine){
-        adopt(j.data);
-        CLOUD.msg = '已取回較新的雲端資料 ' + clock();
-        save(true);
-        render();
-      }else if(mine > theirs){
-        CLOUD.msg = '這台的資料較新，正在上傳…';
+      var theirs = Number(j.updatedAt) || 0, base = cloudBase();
+      if(theirs !== base){
+        /* 雲端被改過（或這台第一次用新版）：一律以雲端為準 */
+        conflictAdopt(j);
+      }else if(isDirty()){
+        CLOUD.msg = '正在上傳這台的修改…';
         pushCloud();
       }else{
         CLOUD.msg = '已是最新 ' + clock();
       }
-      if(CLOUD.pending && theirs <= mine){ CLOUD.pending = false; queuePush(); }
       updateCloudBox();
       if(cb) cb(true);
     }).catch(function(){
@@ -688,7 +722,7 @@ function render(){
     if(jb && !f.job) f.job = jb;
     fixed = true;
   });
-  if(fixed) save();
+  if(fixed) save(true);   /* 自動整理只存本機，不會蓋掉雲端 */
   groupRooms(t);
   var key = S.tab + '|' + (S.screen||'') + '|' + S.currentId;
   var keep = (key === _lastKey);
