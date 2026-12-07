@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="13.8">
+<meta name="app-version" content="13.9">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -181,6 +181,9 @@ input[style*="font-weight:500"],span[style*="font-weight:500"],div[style*="font-
   border-top-left-radius:4px;border-top-right-radius:4px;border:1px solid var(--divider)}
 .modal-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--divider)}
 .notes{width:100%;min-height:140px;padding:12px;font:inherit;font-size:17px;line-height:1.6;resize:vertical;background:#FFF8E6;border:1px solid #E8C77A;border-radius:4px;color:#222}
+#updbtn{position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:60;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--divider);background:var(--bg);color:var(--n700);font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+#updbtn.new{background:#C55A11;border-color:#C55A11;color:#fff}
+@media print{#updbtn{display:none}}
 .pv{width:100%;min-width:620px;border-collapse:collapse;table-layout:fixed;font-family:'Noto Serif TC',serif;font-size:clamp(11px,1.9vw,15px);color:#111;line-height:1.2}
 .pv td{padding:1px 3px;overflow:hidden;white-space:nowrap;vertical-align:middle}
 .modal-hd h3{font-family:var(--display);font-weight:400;font-size:21px;margin:0}
@@ -2292,9 +2295,19 @@ document.addEventListener('change', function(e){
 render();
 /* 不再跳出密碼畫面；只有試算表的密碼被改掉時才會要求輸入 */
 
-/* 自動更新：打開或切回 App 時檢查網站有沒有新版，有就自動重新載入 */
+/* 更新按鈕：右上角一直都在，按了就強制載入最新版；偵測到新版時按鈕會變亮提醒 */
 (function(){
   var mine = (document.querySelector('meta[name="app-version"]')||{}).content || '';
+  var btn = document.createElement('button');
+  btn.id = 'updbtn';
+  btn.type = 'button';
+  btn.textContent = '↻ 更新';
+  document.body.appendChild(btn);
+  btn.addEventListener('click', function(){
+    btn.textContent = '更新中…'; btn.disabled = true;
+    var go = function(){ location.replace(location.pathname + '?v=' + Date.now()); };
+    if(CLOUD.pending || CLOUD.busy) setTimeout(go, 2500); else go();
+  });
   var busy = false;
   function check(){
     if(busy || !navigator.onLine) return;
@@ -2304,20 +2317,12 @@ render();
       .then(function(html){
         busy = false;
         var m = html.match(/name="app-version" content="([^"]+)"/);
-        if(m && m[1] !== mine){
-          var tried = '';
-          try{ tried = sessionStorage.getItem('upd-tried') || ''; }catch(e){}
-          if(tried === m[1]) return;          /* 同一版只自動重載一次，避免一直重整 */
-          try{ sessionStorage.setItem('upd-tried', m[1]); }catch(e){}
-          var go = function(){ location.replace(location.pathname + '?v=' + m[1]); };
-          if(CLOUD.pending || CLOUD.busy) setTimeout(go, 3000); else go();
-        }
+        if(m && m[1] !== mine){ btn.classList.add('new'); btn.textContent = '↻ 有新版，按我更新'; }
       })
       .catch(function(){ busy = false; });
   }
   setTimeout(check, 1500);
-  setInterval(function(){ if(!document.hidden) check(); }, 120000);   /* 開著的時候每 2 分鐘也檢查一次 */
-  window.addEventListener('focus', check);
+  setInterval(function(){ if(!document.hidden) check(); }, 120000);
   window.addEventListener('online', check);
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) check(); });
   window.addEventListener('pageshow', function(e){ if(e.persisted) check(); });
