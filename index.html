@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="13.6">
+<meta name="app-version" content="13.7">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2210,8 +2210,33 @@ document.addEventListener('keydown', function(e){
   if(e.key === 'Enter' && e.target && e.target.id === 'lockpw') tryUnlock();
 });
 
+/* 名冊改名字：所有行程、贊助、普渡裡的舊名字一起改 */
+function renameEverywhere(oldName, newName){
+  var o = baseName(oldName), n = String(newName||'').trim();
+  if(!o || !n || o === baseName(n)) return 0;
+  var c = 0;
+  var fix = function(x){ if(x && baseName(x.name) === o){ x.name = n; c++; } };
+  (S.trips||[]).forEach(function(t){
+    (t.fees||[]).forEach(fix); (t.sponsors||[]).forEach(fix);
+    if(t.noIns) t.noIns = t.noIns.map(function(v){ return baseName(v) === o ? n : v; });
+    if(t.going) t.going = t.going.map(function(v){ return baseName(v) === o ? n : v; });
+  });
+  (S.puduEvents||[]).forEach(function(ev){ (ev.rows||[]).forEach(fix); });
+  return c;
+}
+document.addEventListener('focusin', function(e){
+  var el = e.target;
+  if(el.dataset && el.dataset.list === 'roster' && el.dataset.k === 'name') el.dataset.old = el.value;
+});
+
 document.addEventListener('change', function(e){
   var el = e.target;
+  if(el.dataset && el.dataset.list === 'roster' && el.dataset.k === 'name' && el.dataset.old !== undefined){
+    var oldN = el.dataset.old; el.dataset.old = el.value;
+    var cnt = renameEverywhere(oldN, el.value);
+    if(cnt){ save(); render(); }
+    return;
+  }
   if(el.dataset && el.dataset.room !== undefined){
     /* 選了房間就把這個人移到同房的人下面，表格自然排在一起 */
     var tr = trip(), idx = +el.dataset.room, who = tr.fees[idx];
