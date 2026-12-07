@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="14.3">
+<meta name="app-version" content="14.4">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1576,7 +1576,21 @@ function viewRoster(){
     + (missing ? ' · <span style="color:var(--danger)">'+missing+' 位缺投保資料</span>' : ' · 資料齊全')
     + ' · 存一次，每場出遊直接勾選</div><div class="rule"></div></div>';
   h += '<div class="col">'
-    + (S.roster.length ? S.roster.map(function(r,i){
+    + (S.roster.length ? (function(){
+        var inn = [], outs = [];
+        S.roster.forEach(function(r,i){ (r.out ? outs : inn).push(i); });
+        var row = function(i){ return rosterRow(S.roster[i], i); };
+        return inn.map(row).join('')
+          + (outs.length ? '<div class="drive-h">非宮身 · '+outs.length+' 位</div>' + outs.map(row).join('') : '');
+      })() : '<div class="muted">名冊還是空的。按下面新增第一位。</div>')
+    + '</div>';
+  h += '<button class="btn btn-primary" data-add="roster">＋ 新增一位</button>';
+  h += '<div class="btn-row"><button class="btn btn-secondary" data-act="fillroster">補齊已提供的名單</button>'
+    + '<button class="btn btn-secondary" data-act="dedupe">清除重複姓名</button></div>';
+  h += '<div class="muted">投保需要姓名、出生年月日與身分證字號三項；填齊才會出現在保險名單上。</div>';
+  return h + '</div>';
+}
+function rosterRow(r, i){
         return '<div class="box">'
           + '<div style="width:88px;flex:none;display:flex;flex-direction:column;gap:3px">'
           + '<div class="tag">姓名</div>'
@@ -1584,15 +1598,9 @@ function viewRoster(){
           + '<div class="grow"><div class="tag">出生年月日 · 身分證字號</div>'
           + '<input class="input bare num" style="font-size:14px;min-height:30px" placeholder="出生年月日" data-list="roster" data-i="'+i+'" data-k="birth" value="'+esc(r.birth)+'">'
           + '<input class="input bare num" style="font-size:14px;min-height:30px" placeholder="身分證字號" data-list="roster" data-i="'+i+'" data-k="id" value="'+esc(r.id)+'"></div>'
+          + '<button class="drive-t'+(r.out?' on':'')+'" style="min-height:34px;font-size:13px;padding:0 8px" data-out="'+i+'">'+(r.out?'✓ 非宮身':'非宮身')+'</button>'
           + moveBtns('roster', i, S.roster.length)
           + '<button class="x" data-del="roster" data-i="'+i+'" aria-label="刪除">'+X+'</button></div>';
-      }).join('') : '<div class="muted">名冊還是空的。按下面新增第一位。</div>')
-    + '</div>';
-  h += '<button class="btn btn-primary" data-add="roster">＋ 新增一位</button>';
-  h += '<div class="btn-row"><button class="btn btn-secondary" data-act="fillroster">補齊已提供的名單</button>'
-    + '<button class="btn btn-secondary" data-act="dedupe">清除重複姓名</button></div>';
-  h += '<div class="muted">投保需要姓名、出生年月日與身分證字號三項；填齊才會出現在保險名單上。</div>';
-  return h + '</div>';
 }
 
 function viewPast(){
@@ -1943,7 +1951,7 @@ function refreshPudu(){
 }
 
 document.addEventListener('click', function(e){
-  var el = e.target.closest('[data-tab],[data-act],[data-pvtab],[data-add],[data-del],[data-self],[data-noins],[data-yesins],[data-go],[data-trip],[data-paid],[data-pudupaid],[data-ungo],[data-deltrip],[data-pudugo],[data-delpudu],[data-move],[data-addtemple],[data-deltemple],[data-delday]');
+  var el = e.target.closest('[data-tab],[data-act],[data-pvtab],[data-out],[data-add],[data-del],[data-self],[data-noins],[data-yesins],[data-go],[data-trip],[data-paid],[data-pudupaid],[data-ungo],[data-deltrip],[data-pudugo],[data-delpudu],[data-move],[data-addtemple],[data-deltemple],[data-delday]');
   if(!el) return;
 
   if(el.dataset.tab){ S.tab = el.dataset.tab; S.screen = null; return render(); }
@@ -2054,6 +2062,10 @@ document.addEventListener('click', function(e){
     return;
   }
 
+  if(el.dataset.out !== undefined){
+    var ro = S.roster[+el.dataset.out]; ro.out = !ro.out;
+    save(); return render();
+  }
   if(el.dataset.noins !== undefined){
     var ti = trip(); if(!ti.noIns) ti.noIns = [];
     if(ti.noIns.indexOf(el.dataset.noins) < 0) ti.noIns.push(el.dataset.noins);
