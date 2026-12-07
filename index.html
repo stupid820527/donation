@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="14.1">
+<meta name="app-version" content="14.2">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -830,7 +830,7 @@ function viewTrip(t){
   /* 備註：只記錄，不會匯出 */
   h += '<div><div class="sec"><div class="sec-t">⚠️ 備註 · 注意事項</div><div class="rule"></div></div>'
     + '<textarea class="input notes" data-f="notes" rows="5">'+esc(t.notes||'')+'</textarea>'
-    + '<div class="muted" style="margin-top:6px">只記在 App 裡，不會出現在匯出的檔案。</div></div>';
+    + '</div>';
 
   return h + '</div>';
 }
