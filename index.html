@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="14.4">
+<meta name="app-version" content="14.5">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -181,6 +181,12 @@ input[style*="font-weight:500"],span[style*="font-weight:500"],div[style*="font-
   border-top-left-radius:4px;border-top-right-radius:4px;border:1px solid var(--divider)}
 .modal-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--divider)}
 .notes{width:100%;min-height:140px;padding:12px;font:inherit;font-size:17px;line-height:1.6;resize:vertical;background:#FFF8E6;border:1px solid #E8C77A;border-radius:4px;color:#222}
+.pack{display:flex;flex-wrap:wrap;gap:8px}
+.pk{display:flex;align-items:stretch;border:1px solid var(--divider);border-radius:22px;overflow:hidden;background:var(--bg)}
+.pk.on{background:#E3EED9;border-color:#8DB86B}
+.pk-b{border:none;background:transparent;font:inherit;font-size:16px;font-weight:700;color:var(--n800);padding:9px 6px 9px 14px;cursor:pointer;min-height:42px}
+.pk.on .pk-b{color:#3B6E22}
+.pk-x{border:none;background:transparent;color:var(--n500);font-size:18px;padding:0 12px 0 6px;cursor:pointer}
 #updbtn{position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:60;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--divider);background:var(--bg);color:var(--n700);font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 #updbtn.new{background:#C55A11;border-color:#C55A11;color:#fff}
 @media print{#updbtn{display:none}}
@@ -403,7 +409,7 @@ function load(){
 
 function snapshot(){
   return {trips:S.trips, currentId:S.currentId, roster:S.roster,
-    puduEvents:S.puduEvents, puduId:S.puduId};
+    puduEvents:S.puduEvents, puduId:S.puduId, packList:S.packList};
 }
 
 function save(silent){
@@ -551,6 +557,7 @@ function adopt(d){
     S.currentId = hit ? keepId : d.trips[0].id;
   }
   if(d.roster) S.roster = d.roster;
+  if(d.packList) S.packList = d.packList;
   if(d.puduEvents && d.puduEvents.length){
     S.puduEvents = d.puduEvents;
     if(!S.puduEvents.some(function(x){ return String(x.id) === String(S.puduId); })) S.puduId = S.puduEvents[0].id;
@@ -769,6 +776,7 @@ function viewTrip(t){
     + '<div class="field"><label>穿什麼衣服</label>'
     + '<input class="input" data-f="wear" value="'+esc(t.wear||'')+'"></div>'
     + '</div>';
+  h += packHtml(t);
 
   if(!t.days) t.days = [];
   h += '<div><div class="sec"><div class="sec-t">參拜行程</div><div class="rule"></div>'
@@ -899,6 +907,29 @@ function roomSummary(t){
           + '<span style="font-size:16px;color:#222;font-weight:700">'+m[k].map(esc).join('、')+'</span>'
           + '<span style="margin-left:auto;flex:none;font-size:14px;color:#333">'+m[k].length+' 人</span></div>';
       }).join('') + '</div>';
+}
+
+/* ── 出門備忘錄：清單每場共用，打勾每場分開 ── */
+var PACK_DEFAULT = ['收費名單（印好）','保險名單','參拜行程表','神尊','令旗','花果','金紙','香','打火機',
+  '油香紅包','紅包袋','現金','零錢','收據本','筆','衣服（規定顏色）','手機','行動電源、充電線','雨傘',
+  '礦泉水','衛生紙、濕紙巾','垃圾袋','暈車藥','膠帶'];
+function packList(){ if(!S.packList || !S.packList.length) S.packList = PACK_DEFAULT.slice(); return S.packList; }
+function packHtml(t){
+  var list = packList(), got = t.packed || [];
+  var n = list.filter(function(x){ return got.indexOf(x) > -1; }).length;
+  var all = n === list.length;
+  return '<div><div class="sec"><div class="sec-t">🎒 出門備忘錄</div><div class="rule"></div>'
+    + '<div class="sec-n" style="'+(all?'color:var(--accent-700)':'color:var(--danger)')+'">'+(all?'全部帶齊 ✓':'已帶 '+n+' / '+list.length)+'</div></div>'
+    + '<div class="pack">' + list.map(function(x, i){
+        var on = got.indexOf(x) > -1;
+        return '<div class="pk'+(on?' on':'')+'"><button class="pk-b" data-pack="'+i+'">'+(on?'✓ ':'')+esc(x)+'</button>'
+          + '<button class="pk-x" data-packdel="'+i+'" aria-label="從清單移除">×</button></div>';
+      }).join('') + '</div>'
+    + '<div style="display:flex;gap:8px;margin-top:10px">'
+    + '<input class="input" id="packnew" placeholder="新增要帶的東西" style="flex:1">'
+    + '<button class="btn btn-secondary" style="width:auto;padding:0 16px" data-act="packadd">新增</button></div>'
+    + (n ? '<button class="btn btn-ghost" style="margin-top:8px;border:1px solid var(--divider)" data-act="packreset">全部取消打勾</button>' : '')
+    + '</div>';
 }
 
 function feeRow(t, i, no){
@@ -1951,7 +1982,7 @@ function refreshPudu(){
 }
 
 document.addEventListener('click', function(e){
-  var el = e.target.closest('[data-tab],[data-act],[data-pvtab],[data-out],[data-add],[data-del],[data-self],[data-noins],[data-yesins],[data-go],[data-trip],[data-paid],[data-pudupaid],[data-ungo],[data-deltrip],[data-pudugo],[data-delpudu],[data-move],[data-addtemple],[data-deltemple],[data-delday]');
+  var el = e.target.closest('[data-tab],[data-act],[data-pvtab],[data-out],[data-pack],[data-packdel],[data-add],[data-del],[data-self],[data-noins],[data-yesins],[data-go],[data-trip],[data-paid],[data-pudupaid],[data-ungo],[data-deltrip],[data-pudugo],[data-delpudu],[data-move],[data-addtemple],[data-deltemple],[data-delday]');
   if(!el) return;
 
   if(el.dataset.tab){ S.tab = el.dataset.tab; S.screen = null; return render(); }
@@ -2062,6 +2093,19 @@ document.addEventListener('click', function(e){
     return;
   }
 
+  if(el.dataset.pack !== undefined){
+    var tp = trip(), item = packList()[+el.dataset.pack];
+    if(!tp.packed) tp.packed = [];
+    var at = tp.packed.indexOf(item);
+    if(at > -1) tp.packed.splice(at, 1); else tp.packed.push(item);
+    save(); return render();
+  }
+  if(el.dataset.packdel !== undefined){
+    var nm = packList()[+el.dataset.packdel];
+    if(!confirm('把「'+nm+'」從備忘錄拿掉？（每場都不會再出現）')) return;
+    S.packList.splice(+el.dataset.packdel, 1);
+    save(); return render();
+  }
   if(el.dataset.out !== undefined){
     var ro = S.roster[+el.dataset.out]; ro.out = !ro.out;
     save(); return render();
@@ -2098,6 +2142,13 @@ document.addEventListener('click', function(e){
   if(el.dataset.del){ listOf(el.dataset.del).splice(+el.dataset.i,1); save(); return render(); }
 
   var a = el.dataset.act;
+  if(a === 'packadd'){
+    var pi = document.getElementById('packnew'), pv = (pi && pi.value || '').trim();
+    if(!pv) return;
+    if(packList().indexOf(pv) < 0) S.packList.push(pv);
+    save(); return render();
+  }
+  if(a === 'packreset'){ trip().packed = []; save(); return render(); }
   if(el.dataset.pvtab !== undefined && _pv){ _pv.i = +el.dataset.pvtab; showPreview(_pv.sheets, _pv.filename); return; }
   if(a === 'pvclose'){ closePreview(); return; }
   if(a === 'pvdownload' && _pv){ var pv = _pv; closePreview(); xdownload(pv.sheets, pv.filename, true); return; }
@@ -2255,6 +2306,7 @@ document.addEventListener('click', function(e){
 });
 
 document.addEventListener('keydown', function(e){
+  if(e.key === 'Enter' && e.target && e.target.id === 'packnew'){ var b = document.querySelector('[data-act=packadd]'); if(b) b.click(); return; }
   if(e.key === 'Enter' && e.target && e.target.id === 'lockpw') tryUnlock();
 });
 
@@ -2320,6 +2372,7 @@ document.addEventListener('change', function(e){
       var d = JSON.parse(String(reader.result));
       if(d.trips && d.trips.length){ S.trips = d.trips; S.currentId = d.trips[0].id; }
       if(d.roster) S.roster = d.roster;
+  if(d.packList) S.packList = d.packList;
       if(d.puduEvents && d.puduEvents.length){ S.puduEvents = d.puduEvents; S.puduId = d.puduEvents[0].id; }
       else if(d.pudu && d.pudu.length){
         S.puduEvents.push({id:'p'+Date.now(), year:String(guessYear(d.puduDate)||''),
