@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="14.5">
+<meta name="app-version" content="14.6">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -741,7 +741,7 @@ function render(){
   else if(S.screen === 'puduplain') v.innerHTML = viewPuduPlain();
   else if(S.tab === 'trip') v.innerHTML = viewTrip(t);
   else if(S.tab === 'pudu') v.innerHTML = viewPudu();
-  else if(S.tab === 'roster') v.innerHTML = viewRoster();
+  else if(S.tab === 'roster'){ v.innerHTML = viewRoster(); applyRosterSearch(); }
   else v.innerHTML = viewPast();
   renderTabs();
   if(keep) window.scrollTo(0, y); else window.scrollTo(0,0);
@@ -1606,6 +1606,9 @@ function viewRoster(){
     + '<div class="muted">用 ▲▼ 調整順序 · '+S.roster.length+' 位'
     + (missing ? ' · <span style="color:var(--danger)">'+missing+' 位缺投保資料</span>' : ' · 資料齊全')
     + ' · 存一次，每場出遊直接勾選</div><div class="rule"></div></div>';
+  h += '<div style="position:sticky;top:44px;z-index:5;background:var(--bg);padding:4px 0">'
+    + '<input class="input" id="rsearch" type="search" placeholder="🔍 搜尋姓名、生日或身分證" autocomplete="off" value="'+esc(RSEARCH)+'" style="font-size:17px">'
+    + '<div class="muted" id="rsearch-n" style="margin-top:4px"></div></div>';
   h += '<div class="col">'
     + (S.roster.length ? (function(){
         var inn = [], outs = [];
@@ -1621,8 +1624,23 @@ function viewRoster(){
   h += '<div class="muted">投保需要姓名、出生年月日與身分證字號三項；填齊才會出現在保險名單上。</div>';
   return h + '</div>';
 }
+var RSEARCH = '';
+function applyRosterSearch(){
+  var q = RSEARCH.replace(/\s+/g,'').toUpperCase(), shown = 0, total = 0;
+  [].forEach.call(document.querySelectorAll('[data-rrow]'), function(el){
+    total++;
+    var r = S.roster[+el.getAttribute('data-rrow')] || {};
+    var hay = (String(r.name||'') + ' ' + String(r.birth||'') + ' ' + String(r.id||'')).replace(/\s+/g,'').toUpperCase();
+    var ok = !q || hay.indexOf(q) > -1;
+    el.style.display = ok ? '' : 'none';
+    if(ok) shown++;
+  });
+  [].forEach.call(document.querySelectorAll('#view .drive-h'), function(h){ h.style.display = q ? 'none' : ''; });
+  var n = document.getElementById('rsearch-n');
+  if(n) n.textContent = q ? ('找到 ' + shown + ' 位' + (shown ? '' : '，名冊裡沒有這個人')) : '';
+}
 function rosterRow(r, i){
-        return '<div class="box">'
+        return '<div class="box" data-rrow="'+i+'">'
           + '<div style="width:88px;flex:none;display:flex;flex-direction:column;gap:3px">'
           + '<div class="tag">姓名</div>'
           + '<input class="input bare" style="font-size:18px;font-weight:500" placeholder="姓名" data-list="roster" data-i="'+i+'" data-k="name" value="'+esc(r.name)+'"></div>'
@@ -2305,6 +2323,9 @@ document.addEventListener('click', function(e){
   }
 });
 
+document.addEventListener('input', function(e){
+  if(e.target && e.target.id === 'rsearch'){ RSEARCH = e.target.value; applyRosterSearch(); }
+}, true);
 document.addEventListener('keydown', function(e){
   if(e.key === 'Enter' && e.target && e.target.id === 'packnew'){ var b = document.querySelector('[data-act=packadd]'); if(b) b.click(); return; }
   if(e.key === 'Enter' && e.target && e.target.id === 'lockpw') tryUnlock();
