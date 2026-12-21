@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="14.6">
+<meta name="app-version" content="14.7">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -189,7 +189,15 @@ input[style*="font-weight:500"],span[style*="font-weight:500"],div[style*="font-
 .pk-x{border:none;background:transparent;color:var(--n500);font-size:18px;padding:0 12px 0 6px;cursor:pointer}
 #updbtn{position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:60;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--divider);background:var(--bg);color:var(--n700);font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 #updbtn.new{background:#C55A11;border-color:#C55A11;color:#fff}
-@media print{#updbtn{display:none}}
+@media print{#updbtn,#fsbtn{display:none} html{zoom:1 !important}}
+#fsbtn{position:fixed;top:calc(8px + env(safe-area-inset-top));right:96px;z-index:60;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--divider);background:var(--bg);color:var(--n700);font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+body.bigtext{font-weight:700}
+body.bigtext input,body.bigtext textarea,body.bigtext select,body.bigtext button,body.bigtext .muted,body.bigtext .tag,body.bigtext .mt{font-weight:700}
+body.bigtext .muted,body.bigtext .tag,body.bigtext .mt{color:var(--n800)}
+body.bigtext .fee-a{flex-wrap:wrap;row-gap:4px}
+body.bigtext .fee-a .grow{flex:1 1 150px;min-width:150px}
+body.bigtext .fee-b{flex-wrap:wrap}
+html,body{overflow-x:hidden}
 .pv{width:100%;min-width:620px;border-collapse:collapse;table-layout:fixed;font-family:'Noto Serif TC',serif;font-size:clamp(11px,1.9vw,15px);color:#111;line-height:1.2}
 .pv td{padding:1px 3px;overflow:hidden;white-space:nowrap;vertical-align:middle}
 .modal-hd h3{font-family:var(--display);font-weight:400;font-size:21px;margin:0}
@@ -2417,6 +2425,26 @@ render();
 /* 更新按鈕：右上角一直都在，按了就強制載入最新版；偵測到新版時按鈕會變亮提醒 */
 (function(){
   var mine = (document.querySelector('meta[name="app-version"]')||{}).content || '';
+  /* 字體大小：每支手機自己記，預設「大」 */
+  var SIZES = [{k:'1', t:'字 標準', z:1}, {k:'2', t:'字 大', z:1.15}, {k:'3', t:'字 特大', z:1.3}];
+  var cur = '2';
+  try{ cur = localStorage.getItem('shengyi-fs') || '2'; }catch(e){}
+  function applyFs(){
+    var sz = SIZES.filter(function(x){ return x.k === cur; })[0] || SIZES[1];
+    document.documentElement.style.zoom = sz.z;
+    document.body.classList.toggle('bigtext', sz.z > 1);
+    fsb.textContent = sz.t;
+  }
+  var fsb = document.createElement('button');
+  fsb.id = 'fsbtn'; fsb.type = 'button';
+  document.body.appendChild(fsb);
+  fsb.addEventListener('click', function(){
+    cur = String(cur % 3 + 1);
+    try{ localStorage.setItem('shengyi-fs', cur); }catch(e){}
+    applyFs();
+  });
+  applyFs();
+
   var btn = document.createElement('button');
   btn.id = 'updbtn';
   btn.type = 'button';
