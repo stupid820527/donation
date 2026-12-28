@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="14.7">
+<meta name="app-version" content="14.8">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -854,7 +854,9 @@ function viewTrip(t){
     + '<button class="btn btn-ghost" style="border:1px solid var(--divider)" data-add="fees">＋ 單筆新增</button>'
     + '<button class="btn btn-ghost" style="border:1px solid var(--divider)" data-act="toroster">管理名冊</button></div></div>';
 
-  h += '<div><div class="sec"><div class="sec-t">隨喜贊助</div><div class="rule"></div><div class="sec-n">'+t.sponsors.length+' 筆</div></div>'
+  h += '<div><div class="sec"><div class="sec-t" data-sponlabel>'+esc(sponLabel(t))+'</div><div class="rule"></div><div class="sec-n">'+t.sponsors.length+' 筆</div></div>'
+    + '<div class="field" style="margin-bottom:10px"><label>這次贊助的名義（標題）</label>'
+    + '<input class="input" data-f="sponLabel" value="'+esc(t.sponLabel||'')+'" placeholder="隨喜贊助"></div>'
     + '<div class="col">'
     + (t.sponsors.length ? t.sponsors.map(function(s,i){
         return '<div class="box"><div class="no">'+(i+1)+'</div>'
@@ -940,6 +942,8 @@ function packHtml(t){
     + '</div>';
 }
 
+function sponLabel(t){ return String(t && t.sponLabel || '').trim() || '隨喜贊助'; }
+
 function feeRow(t, i, no){
   var x = t.fees[i];
   var r = rosterOf(x.name);
@@ -974,7 +978,7 @@ function summaryHtml(t){
   return '<div class="summary">'
     + '<div class="row"><span>收費已收</span><span class="num" data-sum="paid" style="font-size:20px">'+fmt(paid)+'</span></div>'
     + '<div class="row"><span>尚未收齊</span><span class="num'+(unpaid>0?' neg':'')+'" data-sum="unpaid" style="font-size:20px">'+fmt(unpaid)+'</span></div>'
-    + '<div class="row"><span>隨喜贊助</span><span class="num" data-sum="spon" style="font-size:20px">'+fmt(spon)+'</span></div>'
+    + '<div class="row"><span>'+esc(sponLabel(t))+'</span><span class="num" data-sum="spon" style="font-size:20px">'+fmt(spon)+'</span></div>'
     + '<div class="rule"></div>'
     + '<div class="row"><span>收款總額</span><span class="big" data-sum="inc">NT$'+fmt(inc)+'</span></div>'
     + '<div class="row"><span>支出總額</span><span class="num" data-sum="cost" style="font-size:20px">−'+fmt(cost)+'</span></div>'
@@ -1297,7 +1301,7 @@ function downloadExcel(){
 
   var right = costs.map(function(c){ return {kind:'item', name:(c.name||'') + (c.calc ? '  ' + calcText(c.calc) : ''), amt:c.amount}; });
   right.push({kind:'gap'});
-  right.push({kind:'head', name:'贊助'});
+  right.push({kind:'head', name:String(t.sponLabel||'').trim() || '贊助'});
   spons.forEach(function(s){ right.push({kind:'item', name:s.name, amt:s.amount}); });
 
   /* 自行開車放右邊，貼齊主表最下面 */
@@ -1758,7 +1762,7 @@ function viewSheet(t){
     + '<div class="c-gr num">應收 '+fmt(feeDue(t))+'</div>'
     + '<div class="c-r" style="width:auto">已收 '+fmt(feePaid(t))+' · 未收 '+fmt(feeUnpaid(t))+'</div></div></div>'
 
-    + '<div class="grp"><div class="lbl">二、隨喜贊助</div>'
+    + '<div class="grp"><div class="lbl">二、'+esc(sponLabel(t))+'</div>'
     + '<div class="thead"><div class="c-no">＃</div><div style="flex:1">姓名</div><div class="c-r" style="width:88px">金額</div></div>'
     + (t.sponsors.length ? t.sponsors.map(function(s,i){
         return '<div class="trow"><div class="c-no">'+(i+1)+'</div>'
@@ -1766,7 +1770,7 @@ function viewSheet(t){
           + '<div class="c-r" style="width:88px">'+fmt(s.amount)+'</div></div>';
       }).join('') : '<div class="trow"><div style="color:var(--n600)">尚無贊助</div></div>')
     + '<div class="trow" style="border-bottom:none"><div class="c-no"></div>'
-    + '<div style="flex:1;color:var(--n700)">贊助小計</div>'
+    + '<div style="flex:1;color:var(--n700)">'+esc(sponLabel(t))+'小計</div>'
     + '<div class="c-r" style="width:88px;font-weight:500">'+fmt(sponsorTotal(t))+'</div></div></div>'
 
     + '<div class="grp"><div class="lbl">三、支出明細</div>'
@@ -1945,6 +1949,7 @@ document.addEventListener('input', function(e){
     trip()[el.dataset.f] = el.value;
     save();
     if(el.dataset.f === 'notes'){ el.style.height = 'auto'; el.style.height = Math.max(140, el.scrollHeight + 2) + 'px'; }
+    if(el.dataset.f === 'sponLabel'){ var sl = document.querySelector('[data-sponlabel]'); if(sl) sl.textContent = sponLabel(trip()); }
     if(el.dataset.f === 'feeDefault') return;
     return;
   }
