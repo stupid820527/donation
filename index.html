@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="聖義堂記帳">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="14.8">
+<meta name="app-version" content="14.9">
 <meta name="description" content="聖義堂班長的記帳 App — 出遊記帳、保險名單、普渡登記">
 <title>聖義堂班長的記帳 App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -923,9 +923,14 @@ function roomSummary(t){
 var PACK_DEFAULT = ['收費名單（印好）','保險名單','參拜行程表','神尊','令旗','花果','金紙','香','打火機',
   '油香紅包','紅包袋','現金','零錢','收據本','筆','衣服（規定顏色）','手機','行動電源、充電線','雨傘',
   '礦泉水','衛生紙、濕紙巾','垃圾袋','暈車藥','膠帶'];
-function packList(){ if(!S.packList || !S.packList.length) S.packList = PACK_DEFAULT.slice(); return S.packList; }
+/* 每場活動有自己的備忘錄；舊的活動第一次打開時，從原本共用的清單複製一份 */
+function packList(t){
+  t = t || trip();
+  if(!t.packItems) t.packItems = (S.packList && S.packList.length ? S.packList : PACK_DEFAULT).slice();
+  return t.packItems;
+}
 function packHtml(t){
-  var list = packList(), got = t.packed || [];
+  var list = packList(t), got = t.packed || [];
   var n = list.filter(function(x){ return got.indexOf(x) > -1; }).length;
   var all = n === list.length;
   return '<div><div class="sec"><div class="sec-t">🎒 出門備忘錄</div><div class="rule"></div>'
@@ -2125,16 +2130,16 @@ document.addEventListener('click', function(e){
   }
 
   if(el.dataset.pack !== undefined){
-    var tp = trip(), item = packList()[+el.dataset.pack];
+    var tp = trip(), item = packList(tp)[+el.dataset.pack];
     if(!tp.packed) tp.packed = [];
     var at = tp.packed.indexOf(item);
     if(at > -1) tp.packed.splice(at, 1); else tp.packed.push(item);
     save(); return render();
   }
   if(el.dataset.packdel !== undefined){
-    var nm = packList()[+el.dataset.packdel];
-    if(!confirm('把「'+nm+'」從備忘錄拿掉？（每場都不會再出現）')) return;
-    S.packList.splice(+el.dataset.packdel, 1);
+    var tdl = trip(), nm = packList(tdl)[+el.dataset.packdel];
+    tdl.packItems.splice(+el.dataset.packdel, 1);
+    if(tdl.packed) tdl.packed = tdl.packed.filter(function(x){ return x !== nm; });
     save(); return render();
   }
   if(el.dataset.out !== undefined){
@@ -2176,7 +2181,7 @@ document.addEventListener('click', function(e){
   if(a === 'packadd'){
     var pi = document.getElementById('packnew'), pv = (pi && pi.value || '').trim();
     if(!pv) return;
-    if(packList().indexOf(pv) < 0) S.packList.push(pv);
+    var tad = trip(); if(packList(tad).indexOf(pv) < 0) tad.packItems.push(pv);
     save(); return render();
   }
   if(a === 'packreset'){ trip().packed = []; save(); return render(); }
@@ -2288,6 +2293,7 @@ document.addEventListener('click', function(e){
     var id = 't' + Date.now();
     var prev = trip();
     S.trips.unshift({id:id, place:'', date:today(),
+      packItems:(prev ? packList(prev) : PACK_DEFAULT).slice(),
       costs:(prev && prev.costs.length ? prev.costs : DEFAULT_COSTS).map(function(c){ var o = {name:c.name,amount:c.amount}; if(c.calc) o.calc = c.calc; return o; }),
       fees:[], feeDefault:(prev && prev.feeDefault) || 1700, sponsors:[], going:[]});
     S.currentId = id; S.tab = 'trip'; S.screen = null; save(); return render();
